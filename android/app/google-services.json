@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "857062531575",
+    "project_id": "blendin-fb3af",
+    "storage_bucket": "blendin-fb3af.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:857062531575:android:bc726a84cafe02ca51cef2",
+        "android_client_info": {
+          "package_name": "com.example.blendin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBZdJ2ju6ZIXkFUz_WwPDxhZQ6sYcrDc58"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,696 @@
+
+import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+
+const Color blendBlue = Color(0xFF3478E5);
+const Color blendLightBlue = Color(0xFFDCEEFF);
+const Color blendNavy = Color(0xFF17365D);
+const Color blendBackground = Color(0xFFF5F9FF);
+const Color blendMuted = Color(0xFF74849A);
+
+class DiscoverScreen extends StatefulWidget {
+  const DiscoverScreen({super.key});
+
+  @override
+  State<DiscoverScreen> createState() => _DiscoverScreenState();
+}
+
+class _DiscoverScreenState extends State<DiscoverScreen> {
+  final TextEditingController searchController = TextEditingController();
+
+  String selectedCategory = 'All';
+
+  
+List<Map<String, dynamic>> projects = [];
+
+bool isLoading = true;
+String? loadError;
+
+final List<Color> projectColors = const [
+  Color(0xFFDCEEFF),
+  Color(0xFFE8EFFF),
+  Color(0xFFE2F3FF),
+  Color(0xFFE8F1FF),
+];
+
+final List<IconData> projectIcons = const [
+  Icons.code_rounded,
+  Icons.auto_awesome_rounded,
+  Icons.groups_rounded,
+  Icons.lightbulb_outline_rounded,
+];
+
+@override
+void initState() {
+  super.initState();
+  loadProjects();
+}
+
+Future<void> loadProjects() async {
+  try {
+    final snapshot = await FirebaseFirestore.instance
+        .collection('projects')
+        .orderBy('createdAt', descending: true)
+        .get();
+
+    final loadedProjects = snapshot.docs.map((doc) {
+      final data = doc.data();
+
+      final rawSkills = data['skills'];
+      final List<String> skills = rawSkills is List
+          ? rawSkills.map((item) => item.toString()).toList()
+          : rawSkills is String
+              ? rawSkills.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList()
+              : <String>[];
+
+      
+final teamSize = data['teamSize'] is num
+    ? (data['teamSize'] as num).toInt()
+    : 4;
+
+final rawMemberIds = data['memberIds'];
+final List<String> memberIds = rawMemberIds is List
+    ? rawMemberIds.map((id) => id.toString()).toSet().toList()
+    : <String>[];
+
+final ownerId = data['ownerId']?.toString() ?? '';
+
+if (ownerId.isNotEmpty && !memberIds.contains(ownerId)) {
+  memberIds.insert(0, ownerId);
+}
+
+final memberCount = memberIds.isNotEmpty
+    ? memberIds.length
+    : (data['members'] is num
+        ? (data['members'] as num).toInt()
+        : 1);
+
+
+      return <String, dynamic>{
+        'id': doc.id,
+        'name': data['title']?.toString() ?? 'Untitled Project',
+        'description': data['description']?.toString() ?? '',
+        'category': data['category']?.toString() ?? 'Other',
+        'skills': skills,
+        'members': '$memberCount/$teamSize',
+        'icon': projectIcons[doc.id.hashCode.abs() % projectIcons.length],
+        'color': projectColors[doc.id.hashCode.abs() % projectColors.length],
+        'ownerId': ownerId,
+'memberIds': memberIds,
+'teamSize': teamSize,
+      };
+    }).toList();
+
+    if (!mounted) return;
+
+    setState(() {
+      projects = loadedProjects;
+      isLoading = false;
+      loadError = null;
+    });
+  } catch (e) {
+    if (!mounted) return;
+
+    setState(() {
+      isLoading = false;
+      loadError = e.toString();
+    });
+  }
+}
+
+
+  final List<String> categories = [
+    'All',
+    'AI',
+    'Mobile',
+    'Education',
+    'Environment',
+    'Health',
+  ];
+
+  List<Map<String, dynamic>> get filteredProjects {
+    final query = searchController.text.trim().toLowerCase();
+
+    return projects.where((project) {
+      final name = (project['name'] as String).toLowerCase();
+      final description =
+          (project['description'] as String).toLowerCase();
+      final category = (project['category'] as String).toLowerCase();
+
+      final skills = (project['skills'] as List)
+    .map((skill) => skill.toString())
+    .join(' ')
+    .toLowerCase();
+
+      final matchesSearch = query.isEmpty ||
+          name.contains(query) ||
+          description.contains(query) ||
+          category.contains(query) ||
+          skills.contains(query);
+
+      final matchesCategory = switch (selectedCategory) {
+        'All' => true,
+        'AI' => category.contains('artificial intelligence') ||
+            skills.contains('ai') ||
+            skills.contains('machine learning'),
+        'Mobile' => skills.contains('flutter'),
+        _ => category.toLowerCase() == selectedCategory.toLowerCase(),
+      };
+
+      return matchesSearch && matchesCategory;
+    }).toList();
+  }
+
+  @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
+  }
+
+  
+void showProjectDetails(Map<String, dynamic> project) {
+  final user = FirebaseAuth.instance.currentUser;
+  final projectId = project['id']?.toString() ?? '';
+  final ownerId = project['ownerId']?.toString() ?? '';
+  final memberIds = (project['memberIds'] as List? ?? [])
+      .map((id) => id.toString())
+      .toSet();
+
+  if (ownerId.isNotEmpty) {
+    memberIds.add(ownerId);
+  }
+
+  final teamSize = project['teamSize'] is num
+      ? (project['teamSize'] as num).toInt()
+      : 4;
+
+  final memberCount = memberIds.length;
+  final isOwner = user != null && user.uid == ownerId;
+  final isMember = user != null && memberIds.contains(user.uid);
+  final isFull = memberCount >= teamSize;
+
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    backgroundColor: Colors.white,
+    builder: (sheetContext) {
+      final skills = (project['skills'] as List)
+          .map((skill) => skill.toString())
+          .toList();
+
+      String buttonText;
+      if (isOwner) {
+        buttonText = 'Your Project';
+      } else if (isMember) {
+        buttonText = 'Already a Member';
+      } else if (isFull) {
+        buttonText = 'Team Full';
+      } else {
+        buttonText = 'Request to Join';
+      }
+
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(
+                color: project['color'] as Color,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Icon(
+                project['icon'] as IconData,
+                color: blendBlue,
+                size: 32,
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              project['name'] as String,
+              style: const TextStyle(
+                color: blendNavy,
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              project['description'] as String,
+              style: const TextStyle(
+                color: blendMuted,
+                height: 1.6,
+                fontSize: 14,
+              ),
+            ),
+            const SizedBox(height: 20),
+            const Text(
+              'Required skills',
+              style: TextStyle(
+                color: blendNavy,
+                fontWeight: FontWeight.w700,
+                fontSize: 16,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: skills.map((skill) {
+                return Chip(
+                  label: Text(skill),
+                  backgroundColor: blendLightBlue,
+                  side: BorderSide.none,
+                  labelStyle: const TextStyle(
+                    color: blendNavy,
+                    fontWeight: FontWeight.w600,
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Icon(
+                  Icons.people_outline_rounded,
+                  color: blendBlue,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '$memberCount/$teamSize team members',
+                  style: const TextStyle(color: blendMuted),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: FilledButton(
+                onPressed: (isOwner || isMember || isFull)
+                    ? null
+                    : () async {
+                        final currentUser =
+                            FirebaseAuth.instance.currentUser;
+                            final messenger = ScaffoldMessenger.of(context);
+
+                        if (currentUser == null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Please sign in first.'),
+                            ),
+                          );
+                          return;
+                        }
+
+                        try {
+                          final requestRef = FirebaseFirestore.instance
+                              .collection('join_requests')
+                              .doc('${projectId}_${currentUser.uid}');
+
+                          final existingRequest =
+                              await requestRef.get();
+
+                          if (existingRequest.exists) {
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'You have already requested to join this project.',
+                                ),
+                              ),
+                            );
+                            return;
+                          }
+
+                          await requestRef.set({
+                            'projectId': projectId,
+                            'projectTitle':
+                                project['name']?.toString() ?? '',
+                            'projectOwnerId': ownerId,
+                            'requesterId': currentUser.uid,
+                            'requesterEmail': currentUser.email ?? '',
+                            'status': 'pending',
+                            'createdAt': FieldValue.serverTimestamp(),
+                          });
+
+                          if (!mounted || !sheetContext.mounted) return;
+
+Navigator.of(sheetContext).pop();
+
+messenger.showSnackBar(
+  const SnackBar(
+    content: Text(
+      'Your join request was sent successfully!',
+    ),
+  ),
+);
+                        } catch (e) {
+                          if (!mounted) return;
+
+messenger.showSnackBar(
+  SnackBar(
+    content: Text('Could not send request: $e'),
+  ),
+);
+                        }
+                      },
+                style: FilledButton.styleFrom(
+                  backgroundColor: blendBlue,
+                  foregroundColor: Colors.white,
+                  disabledBackgroundColor: const Color(0xFFE4EDF8),
+                  disabledForegroundColor: blendMuted,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                ),
+                child: Text(
+                  buttonText,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+
+  @override
+  Widget build(BuildContext context) {
+    final results = filteredProjects;
+
+    return Scaffold(
+      backgroundColor: blendBackground,
+      appBar: AppBar(
+        backgroundColor: blendBackground,
+        surfaceTintColor: Colors.transparent,
+        title: const Text(
+          'Discover',
+          style: TextStyle(
+            color: blendNavy,
+            fontWeight: FontWeight.w800,
+            fontSize: 25,
+          ),
+        ),
+        actions: [
+          IconButton(
+            onPressed: () {
+              searchController.clear();
+              setState(() => selectedCategory = 'All');
+            },
+            tooltip: 'Reset search and filters',
+            icon: const Icon(Icons.refresh_rounded, color: blendBlue),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        children: [
+          const Text(
+            'Find your people. Build something great.',
+            style: TextStyle(
+              color: blendMuted,
+              fontSize: 14,
+            ),
+          ),
+          const SizedBox(height: 22),
+
+          // Search field
+          TextField(
+            controller: searchController,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: 'Search projects, skills...',
+              hintStyle: const TextStyle(color: blendMuted, fontSize: 13),
+              prefixIcon: const Icon(
+                Icons.search_rounded,
+                color: blendBlue,
+              ),
+              filled: true,
+              fillColor: Colors.white,
+              contentPadding: const EdgeInsets.symmetric(vertical: 17),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(17),
+                borderSide: const BorderSide(color: Color(0xFFE4EDF8)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(17),
+                borderSide: const BorderSide(color: Color(0xFFE4EDF8)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(17),
+                borderSide: const BorderSide(color: blendBlue, width: 1.5),
+              ),
+            ),
+          ),
+          const SizedBox(height: 22),
+
+          const Text(
+            'Explore categories',
+            style: TextStyle(
+              color: blendNavy,
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Category filters
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: categories.map((category) {
+                final selected = selectedCategory == category;
+
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(category),
+                    selected: selected,
+                    onSelected: (_) {
+                      setState(() => selectedCategory = category);
+                    },
+                    selectedColor: blendBlue,
+                    backgroundColor: Colors.white,
+                    side: BorderSide(
+                      color: selected
+                          ? blendBlue
+                          : const Color(0xFFE4EDF8),
+                    ),
+                    labelStyle: TextStyle(
+                      color: selected ? Colors.white : blendNavy,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: 24),
+
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Explore projects',
+                style: TextStyle(
+                  color: blendNavy,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Text(
+                '${results.length} found',
+                style: const TextStyle(
+                  color: blendMuted,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          if (results.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(28),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: const Column(
+                children: [
+                  Icon(
+                    Icons.search_off_rounded,
+                    color: blendBlue,
+                    size: 42,
+                  ),
+                  SizedBox(height: 12),
+                  Text(
+                    'No projects found',
+                    style: TextStyle(
+                      color: blendNavy,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  SizedBox(height: 6),
+                  Text(
+                    'Try another keyword or category.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: blendMuted),
+                  ),
+                ],
+              ),
+            ),
+
+          ...results.map((project) {
+            final skills = (project['skills'] as List)
+    .map((skill) => skill.toString())
+    .toList();
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 15),
+              padding: const EdgeInsets.all(17),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: const Color(0xFFE4EDF8)),
+                boxShadow: [
+                  BoxShadow(
+                    color: blendNavy.withValues(alpha: 0.035),
+                    blurRadius: 16,
+                    offset: const Offset(0, 5),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 54,
+                        height: 54,
+                        decoration: BoxDecoration(
+                          color: project['color'] as Color,
+                          borderRadius: BorderRadius.circular(17),
+                        ),
+                        child: Icon(
+                          project['icon'] as IconData,
+                          color: blendBlue,
+                          size: 29,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              project['name'] as String,
+                              style: const TextStyle(
+                                color: blendNavy,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              project['category'] as String,
+                              style: const TextStyle(
+                                color: blendMuted,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(
+                        Icons.arrow_forward_ios_rounded,
+                        color: blendBlue,
+                        size: 17,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    project['description'] as String,
+                    style: const TextStyle(
+                      color: blendMuted,
+                      fontSize: 13,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 13),
+                  Wrap(
+                    spacing: 7,
+                    runSpacing: 7,
+                    children: skills.map((skill) {
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: blendBackground,
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: Text(
+                          skill,
+                          style: const TextStyle(
+                            color: blendBlue,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.people_outline_rounded,
+                        color: blendMuted,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        '${project['members']} members',
+                        style: const TextStyle(
+                          color: blendMuted,
+                          fontSize: 12,
+                        ),
+                      ),
+                      const Spacer(),
+                      TextButton(
+                        onPressed: () => showProjectDetails(project),
+                        child: const Text(
+                          'View details',
+                          style: TextStyle(
+                            color: blendBlue,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+}
