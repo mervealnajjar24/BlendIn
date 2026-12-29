@@ -1,7 +1,9 @@
-// Discover tab: search, filter and ask to join projects.
+// Discover tab: search, filter and ask to join projects. The projects that suit
+// the student's skills best come first.
 import 'dart:async';
 
 import 'package:blendin/services/notification_service.dart';
+import 'package:blendin/services/skill_match.dart';
 import 'package:blendin/theme/app_colors.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -22,6 +24,12 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   List<Map<String, dynamic>> projects = [];
 
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? projectsSubscription;
+
+  // The signed-in student's own skills, from their public profile.
+  List<String> mySkills = [];
+
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
+  profileSubscription;
 
   bool isLoading = true;
   String? loadError;
@@ -44,6 +52,56 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   void initState() {
     super.initState();
     listenToProjects();
+    listenToMySkills();
+  }
+
+  // Editing the skills in the profile updates the match right away.
+  void listenToMySkills() {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) return;
+
+    profileSubscription = FirebaseFirestore.instance
+        .collection('public_profiles')
+        .doc(user.uid)
+        .snapshots()
+        .listen(
+          (snapshot) {
+            if (!mounted) return;
+
+            final skills = snapshot.data()?['skills'];
+
+            setState(() {
+              mySkills = skills is List
+                  ? skills.map((skill) => skill.toString()).toList()
+                  : [];
+            });
+          },
+          onError: (Object error) {
+            // Projects are still listed, only without a match.
+            debugPrint('Could not load skills: $error');
+          },
+        );
+  }
+
+  // Shown for every project that lists skills, except the student's own.
+  SkillMatch? matchFor(Map<String, dynamic> project) {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final skills = project['skills'] as List<String>;
+
+    if (mySkills.isEmpty || skills.isEmpty || project['ownerId'] == uid) {
+      return null;
+    }
+
+    return matchSkills(mine: mySkills, needed: skills);
+  }
+
+  bool canJoin(Map<String, dynamic> project) {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final memberIds = project['memberIds'] as List<String>;
+
+    return !memberIds.contains(uid) &&
+        memberIds.length < (project['teamSize'] as int);
   }
 
   // Keeps the list live: a new or edited project appears without a restart.
@@ -152,7 +210,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   List<Map<String, dynamic>> get filteredProjects {
     final query = searchController.text.trim().toLowerCase();
 
-    return projects.where((project) {
+    final results = projects.where((project) {
       final name = (project['name'] as String).toLowerCase();
       final description = (project['description'] as String).toLowerCase();
       final category = (project['category'] as String).toLowerCase();
@@ -183,11 +241,30 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
       return matchesSearch && matchesCategory;
     }).toList();
+
+    // Best match first, among the projects that the student can still join.
+    // The others follow, and equal ones stay newest first.
+    final percents = {
+      for (final project in results)
+        project['id']: canJoin(project) ? matchFor(project)?.percent ?? -1 : -2,
+    };
+    final newestFirst = {
+      for (final (index, project) in results.indexed) project['id']: index,
+    };
+
+    return results..sort((a, b) {
+      final byMatch = percents[b['id']]!.compareTo(percents[a['id']]!);
+
+      return byMatch != 0
+          ? byMatch
+          : newestFirst[a['id']]!.compareTo(newestFirst[b['id']]!);
+    });
   }
 
   @override
   void dispose() {
     projectsSubscription?.cancel();
+    profileSubscription?.cancel();
     searchController.dispose();
     super.dispose();
   }
@@ -212,6 +289,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     final isOwner = user != null && user.uid == ownerId;
     final isMember = user != null && memberIds.contains(user.uid);
     final isFull = memberCount >= teamSize;
+    final match = matchFor(project);
 
     showModalBottomSheet<void>(
       context: context,
@@ -296,6 +374,19 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   );
                 }).toList(),
               ),
+              if (match != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  match.missing.isEmpty
+                      ? '${match.percent}% match. You have every skill!'
+                      : '${match.percent}% match. '
+                            'Missing: ${match.missing.join(', ')}',
+                  style: const TextStyle(
+                    color: primaryBlue,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -539,6 +630,16 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           ),
           const SizedBox(height: 14),
 
+          if (mySkills.isEmpty && !isLoading)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 14),
+              child: Text(
+                'Add your skills in Profile to see how well each project '
+                'suits you.',
+                style: TextStyle(color: mutedText, fontSize: 13),
+              ),
+            ),
+
           if (isLoading)
             const Padding(
               padding: EdgeInsets.all(28),
@@ -581,6 +682,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             ),
 
           ...results.map((project) {
+            final match = matchFor(project);
             final skills = (project['skills'] as List)
                 .map((skill) => skill.toString())
                 .toList();
@@ -642,6 +744,28 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                           ],
                         ),
                       ),
+                      if (match != null) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: primaryBlue,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            '${match.percent}% match',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
                       const Icon(
                         Icons.arrow_forward_ios_rounded,
                         color: primaryBlue,
