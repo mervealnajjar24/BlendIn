@@ -1,11 +1,8 @@
-
-import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+// Sign-in and registration with Firebase Authentication.
+import 'package:blendin/theme/app_colors.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-
-const Color authPrimaryBlue = Color(0xFF3478E5);
-const Color authNavy = Color(0xFF17365D);
-const Color authBackground = Color(0xFFF5F9FF);
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -35,143 +32,135 @@ class _AuthScreenState extends State<AuthScreen> {
     super.dispose();
   }
 
-  
-Future<void> _submit() async {
-  if (!_formKey.currentState!.validate()) return;
-
-  setState(() {
-    _isLoading = true;
-    _errorMessage = null;
-  });
-
-  try {
-    final email = _emailController.text.trim();
-    final password = _passwordController.text;
-    // Read now: this screen closes as soon as the account is created.
-    final newName = _isRegister ? _nameController.text.trim() : '';
-
-    UserCredential credential;
-
-    if (_isRegister) {
-      credential =
-          await FirebaseAuth.instance.createUserWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
-    } else {
-      credential =
-          await FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
-    }
-
-    final user = credential.user;
-
-    if (user != null) {
-      final userEmail = user.email ?? email;
-      final displayName = newName.isNotEmpty
-          ? newName
-          : user.displayName ?? userEmail.split('@').first;
-
-      if (newName.isNotEmpty) {
-        await user.updateDisplayName(newName);
-      }
-
-      final userRef = FirebaseFirestore.instance
-          .collection('users')
-          .doc(user.uid);
-      final existingUser = await userRef.get();
-
-      await userRef.set({
-        'uid': user.uid,
-        'email': userEmail,
-        'displayName': displayName,
-        'updatedAt': FieldValue.serverTimestamp(),
-        // Written only for a new account. The rules refuse changing it later.
-        if (!existingUser.exists)
-          'createdAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-      final userProfileSnapshot = await FirebaseFirestore.instance
-    .collection('users')
-    .doc(user.uid)
-    .get();
-
-final userProfileData = userProfileSnapshot.data() ?? {};
-
-final publicProfileRef = FirebaseFirestore.instance
-    .collection('public_profiles')
-    .doc(user.uid);
-
-await publicProfileRef.set({
-  'uid': user.uid,
-  'displayName': userProfileData['displayName'] ?? displayName,
-  'university': userProfileData['university'] ?? '',
-  'major': userProfileData['major'] ?? '',
-  'bio': userProfileData['bio'] ?? '',
-  'skills': userProfileData['skills'] ?? [],
-  'updatedAt': FieldValue.serverTimestamp(),
-}, SetOptions(merge: true));
-    }
-  } on FirebaseAuthException catch (e) {
-    if (!mounted) return;
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
 
     setState(() {
-      switch (e.code) {
-        case 'email-already-in-use':
-          _errorMessage =
-              'This email is already registered. Please sign in.';
-          break;
-        case 'invalid-email':
-          _errorMessage = 'Please enter a valid email address.';
-          break;
-        case 'weak-password':
-          _errorMessage = 'Password must be at least 6 characters.';
-          break;
-        case 'user-not-found':
-        case 'wrong-password':
-        case 'invalid-credential':
-          _errorMessage = 'Incorrect email or password.';
-          break;
-        case 'network-request-failed':
-          _errorMessage = 'Check your internet connection and try again.';
-          break;
-        default:
-          _errorMessage =
-              e.message ?? 'Something went wrong. Please try again.';
-      }
+      _isLoading = true;
+      _errorMessage = null;
     });
-  } catch (e) {
-    if (!mounted) return;
 
-    setState(() {
-      _errorMessage =
-          'Could not save your profile. Check your connection and Firestore rules.';
-    });
-  } finally {
-    if (mounted) {
-      setState(() => _isLoading = false);
+    try {
+      final email = _emailController.text.trim();
+      final password = _passwordController.text;
+      // Read now: this screen closes as soon as the account is created.
+      final newName = _isRegister ? _nameController.text.trim() : '';
+
+      UserCredential credential;
+
+      if (_isRegister) {
+        credential = await FirebaseAuth.instance.createUserWithEmailAndPassword(
+          email: email,
+          password: password,
+        );
+      } else {
+        credential = await FirebaseAuth.instance.signInWithEmailAndPassword(
+          email: email,
+          password: password,
+        );
+      }
+
+      final user = credential.user;
+
+      if (user != null) {
+        final userEmail = user.email ?? email;
+        final displayName = newName.isNotEmpty
+            ? newName
+            : user.displayName ?? userEmail.split('@').first;
+
+        if (newName.isNotEmpty) {
+          await user.updateDisplayName(newName);
+        }
+
+        final userRef = FirebaseFirestore.instance
+            .collection('users')
+            .doc(user.uid);
+        final existingUser = await userRef.get();
+
+        await userRef.set({
+          'uid': user.uid,
+          'email': userEmail,
+          'displayName': displayName,
+          'updatedAt': FieldValue.serverTimestamp(),
+          // Written only for a new account. The rules refuse changing it later.
+          if (!existingUser.exists) 'createdAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+        final userProfileSnapshot = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(user.uid)
+            .get();
+
+        final userProfileData = userProfileSnapshot.data() ?? {};
+
+        final publicProfileRef = FirebaseFirestore.instance
+            .collection('public_profiles')
+            .doc(user.uid);
+
+        await publicProfileRef.set({
+          'uid': user.uid,
+          'displayName': userProfileData['displayName'] ?? displayName,
+          'university': userProfileData['university'] ?? '',
+          'major': userProfileData['major'] ?? '',
+          'bio': userProfileData['bio'] ?? '',
+          'skills': userProfileData['skills'] ?? [],
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      }
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        switch (e.code) {
+          case 'email-already-in-use':
+            _errorMessage = 'This email is already registered. Please sign in.';
+            break;
+          case 'invalid-email':
+            _errorMessage = 'Please enter a valid email address.';
+            break;
+          case 'weak-password':
+            _errorMessage = 'Password must be at least 6 characters.';
+            break;
+          case 'user-not-found':
+          case 'wrong-password':
+          case 'invalid-credential':
+            _errorMessage = 'Incorrect email or password.';
+            break;
+          case 'network-request-failed':
+            _errorMessage = 'Check your internet connection and try again.';
+            break;
+          default:
+            _errorMessage =
+                e.message ?? 'Something went wrong. Please try again.';
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _errorMessage =
+            'Could not save your profile. Check your connection and Firestore rules.';
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
-}
-
 
   InputDecoration _decoration(String label, IconData icon) {
     return InputDecoration(
       labelText: label,
-      prefixIcon: Icon(icon, color: authPrimaryBlue),
+      prefixIcon: Icon(icon, color: primaryBlue),
       filled: true,
       fillColor: Colors.white,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
-      ),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(15),
         borderSide: const BorderSide(color: Color(0xFFDCE5F0)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(15),
-        borderSide: const BorderSide(color: authPrimaryBlue, width: 1.6),
+        borderSide: const BorderSide(color: primaryBlue, width: 1.6),
       ),
     );
   }
@@ -179,7 +168,7 @@ await publicProfileRef.set({
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: authBackground,
+      backgroundColor: backgroundBlue,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -196,7 +185,7 @@ await publicProfileRef.set({
                         width: 78,
                         height: 78,
                         decoration: BoxDecoration(
-                          color: authPrimaryBlue,
+                          color: primaryBlue,
                           borderRadius: BorderRadius.circular(24),
                         ),
                         child: const Icon(
@@ -211,7 +200,7 @@ await publicProfileRef.set({
                       'BlendIn',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: authNavy,
+                        color: navy,
                         fontSize: 32,
                         fontWeight: FontWeight.w800,
                       ),
@@ -231,7 +220,7 @@ await publicProfileRef.set({
                     Text(
                       _isRegister ? 'Create Account' : 'Sign In',
                       style: const TextStyle(
-                        color: authNavy,
+                        color: navy,
                         fontSize: 23,
                         fontWeight: FontWeight.bold,
                       ),
@@ -285,21 +274,22 @@ await publicProfileRef.set({
                             ? AutofillHints.newPassword
                             : AutofillHints.password,
                       ],
-                      decoration: _decoration(
-                        'Password',
-                        Icons.lock_outline_rounded,
-                      ).copyWith(
-                        suffixIcon: IconButton(
-                          onPressed: () {
-                            setState(() => _hidePassword = !_hidePassword);
-                          },
-                          icon: Icon(
-                            _hidePassword
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
+                      decoration:
+                          _decoration(
+                            'Password',
+                            Icons.lock_outline_rounded,
+                          ).copyWith(
+                            suffixIcon: IconButton(
+                              onPressed: () {
+                                setState(() => _hidePassword = !_hidePassword);
+                              },
+                              icon: Icon(
+                                _hidePassword
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
                       validator: (value) {
                         if ((value ?? '').length < 6) {
                           return 'Password must be at least 6 characters.';
@@ -344,7 +334,7 @@ await publicProfileRef.set({
                       child: FilledButton(
                         onPressed: _isLoading ? null : _submit,
                         style: FilledButton.styleFrom(
-                          backgroundColor: authPrimaryBlue,
+                          backgroundColor: primaryBlue,
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(15),
@@ -383,7 +373,7 @@ await publicProfileRef.set({
                         _isRegister
                             ? 'Already have an account? Sign in'
                             : "Don't have an account? Create one",
-                        style: const TextStyle(color: authNavy),
+                        style: const TextStyle(color: navy),
                       ),
                     ),
                   ],

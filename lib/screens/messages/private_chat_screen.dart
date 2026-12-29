@@ -1,23 +1,16 @@
-
+// A private chat between two students.
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:blendin/services/notification_service.dart';
+import 'package:blendin/theme/app_colors.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import '../services/notification_service.dart';
-
-const Color chatBlue = Color(0xFF3478E5);
-const Color chatLightBlue = Color(0xFFDCEEFF);
-const Color chatNavy = Color(0xFF17365D);
-const Color chatMuted = Color(0xFF74849A);
+import 'package:flutter/material.dart';
 
 class PrivateChatScreen extends StatefulWidget {
   final Map<String, dynamic> otherProfile;
 
-  const PrivateChatScreen({
-    super.key,
-    required this.otherProfile,
-  });
+  const PrivateChatScreen({super.key, required this.otherProfile});
 
   @override
   State<PrivateChatScreen> createState() => _PrivateChatScreenState();
@@ -81,8 +74,9 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
         'updatedAt': FieldValue.serverTimestamp(),
       });
     } else {
-      final participants =
-          List<String>.from(snapshot.data()?['participants'] ?? []);
+      final participants = List<String>.from(
+        snapshot.data()?['participants'] ?? [],
+      );
 
       if (!participants.contains(currentUser.uid) ||
           !participants.contains(otherUid)) {
@@ -149,8 +143,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final name =
-        (widget.otherProfile['displayName'] ?? 'Student').toString();
+    final name = (widget.otherProfile['displayName'] ?? 'Student').toString();
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F9FF),
@@ -160,11 +153,11 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
         title: Row(
           children: [
             CircleAvatar(
-              backgroundColor: chatLightBlue,
+              backgroundColor: lightBlue,
               child: Text(
                 name.isNotEmpty ? name[0].toUpperCase() : 'S',
                 style: const TextStyle(
-                  color: chatBlue,
+                  color: primaryBlue,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -176,7 +169,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  color: chatNavy,
+                  color: navy,
                   fontSize: 17,
                   fontWeight: FontWeight.w800,
                 ),
@@ -199,21 +192,19 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
                         'Could not open this conversation:\n'
                         '${readySnapshot.error}',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: chatMuted),
+                        style: const TextStyle(color: mutedText),
                       ),
                     ),
                   );
                 }
 
-                if (readySnapshot.connectionState ==
-                    ConnectionState.waiting) {
+                if (readySnapshot.connectionState == ConnectionState.waiting) {
                   return const Center(
-                    child: CircularProgressIndicator(color: chatBlue),
+                    child: CircularProgressIndicator(color: primaryBlue),
                   );
                 }
 
-                return StreamBuilder<
-                    QuerySnapshot<Map<String, dynamic>>>(
+                return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                   stream: chatRef
                       .collection('messages')
                       .orderBy('createdAt', descending: true)
@@ -224,15 +215,14 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
                         child: Text(
                           'Could not load messages. Check Firestore rules.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: chatMuted),
+                          style: TextStyle(color: mutedText),
                         ),
                       );
                     }
 
-                    if (snapshot.connectionState ==
-                        ConnectionState.waiting) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
                       return const Center(
-                        child: CircularProgressIndicator(color: chatBlue),
+                        child: CircularProgressIndicator(color: primaryBlue),
                       );
                     }
 
@@ -249,12 +239,12 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
                                 width: 75,
                                 height: 75,
                                 decoration: BoxDecoration(
-                                  color: chatLightBlue,
+                                  color: lightBlue,
                                   borderRadius: BorderRadius.circular(25),
                                 ),
                                 child: const Icon(
                                   Icons.chat_bubble_outline_rounded,
-                                  color: chatBlue,
+                                  color: primaryBlue,
                                   size: 37,
                                 ),
                               ),
@@ -262,7 +252,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
                               const Text(
                                 'Start a conversation',
                                 style: TextStyle(
-                                  color: chatNavy,
+                                  color: navy,
                                   fontSize: 18,
                                   fontWeight: FontWeight.w800,
                                 ),
@@ -271,7 +261,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
                               const Text(
                                 'Say hello and start connecting!',
                                 textAlign: TextAlign.center,
-                                style: TextStyle(color: chatMuted),
+                                style: TextStyle(color: mutedText),
                               ),
                             ],
                           ),
@@ -290,11 +280,9 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
                       itemBuilder: (context, index) {
                         final message = messages[index].data();
 
-                        final isMine =
-                            message['senderId'] == currentUser.uid;
+                        final isMine = message['senderId'] == currentUser.uid;
 
-                        final messageText =
-                            (message['text'] ?? '').toString();
+                        final messageText = (message['text'] ?? '').toString();
 
                         return Align(
                           alignment: isMine
@@ -311,27 +299,21 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
                               vertical: 11,
                             ),
                             decoration: BoxDecoration(
-                              color: isMine ? chatBlue : Colors.white,
+                              color: isMine ? primaryBlue : Colors.white,
                               borderRadius: BorderRadius.only(
                                 topLeft: const Radius.circular(17),
                                 topRight: const Radius.circular(17),
-                                bottomLeft: Radius.circular(
-                                  isMine ? 17 : 4,
-                                ),
-                                bottomRight: Radius.circular(
-                                  isMine ? 4 : 17,
-                                ),
+                                bottomLeft: Radius.circular(isMine ? 17 : 4),
+                                bottomRight: Radius.circular(isMine ? 4 : 17),
                               ),
                               border: isMine
                                   ? null
-                                  : Border.all(
-                                      color: const Color(0xFFE4EDF8),
-                                    ),
+                                  : Border.all(color: const Color(0xFFE4EDF8)),
                             ),
                             child: Text(
                               messageText,
                               style: TextStyle(
-                                color: isMine ? Colors.white : chatNavy,
+                                color: isMine ? Colors.white : navy,
                                 fontSize: 14,
                                 height: 1.4,
                               ),
@@ -350,9 +332,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
             padding: const EdgeInsets.fromLTRB(13, 12, 13, 16),
             decoration: const BoxDecoration(
               color: Colors.white,
-              border: Border(
-                top: BorderSide(color: Color(0xFFE4EDF8)),
-              ),
+              border: Border(top: BorderSide(color: Color(0xFFE4EDF8))),
             ),
             child: SafeArea(
               top: false,
@@ -367,7 +347,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
                       textCapitalization: TextCapitalization.sentences,
                       decoration: InputDecoration(
                         hintText: 'Write a message...',
-                        hintStyle: const TextStyle(color: chatMuted),
+                        hintStyle: const TextStyle(color: mutedText),
                         filled: true,
                         fillColor: const Color(0xFFF5F9FF),
                         contentPadding: const EdgeInsets.symmetric(
@@ -390,7 +370,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
                       onPressed: isSending ? null : sendMessage,
                       style: FilledButton.styleFrom(
                         padding: EdgeInsets.zero,
-                        backgroundColor: chatBlue,
+                        backgroundColor: primaryBlue,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
                         ),

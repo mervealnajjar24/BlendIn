@@ -37,15 +37,15 @@ Future<void> sendNotification({
         .collection('notifications')
         .doc(notificationId)
         .set({
-      'type': type,
-      'sourceId': sourceId,
-      'taskId': ?taskId,
-      'senderId': sender.uid,
-      'title': title,
-      'body': body.characters.take(120).toString(),
-      'isRead': false,
-      'createdAt': FieldValue.serverTimestamp(),
-    });
+          'type': type,
+          'sourceId': sourceId,
+          'taskId': ?taskId,
+          'senderId': sender.uid,
+          'title': title,
+          'body': body.characters.take(120).toString(),
+          'isRead': false,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
   } catch (e) {
     // The main action already succeeded, so a refused notification must not
     // show the sender an error.

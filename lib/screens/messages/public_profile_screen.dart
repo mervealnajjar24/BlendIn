@@ -1,19 +1,12 @@
-
+// Another student's public profile.
+import 'package:blendin/screens/messages/private_chat_screen.dart';
+import 'package:blendin/theme/app_colors.dart';
 import 'package:flutter/material.dart';
-import 'private_chat_screen.dart';
-
-const Color profileBlue = Color(0xFF3478E5);
-const Color profileLightBlue = Color(0xFFDCEEFF);
-const Color profileNavy = Color(0xFF17365D);
-const Color profileMuted = Color(0xFF74849A);
 
 class PublicProfileScreen extends StatelessWidget {
   final Map<String, dynamic> profile;
 
-  const PublicProfileScreen({
-    super.key,
-    required this.profile,
-  });
+  const PublicProfileScreen({super.key, required this.profile});
 
   @override
   Widget build(BuildContext context) {
@@ -23,9 +16,7 @@ class PublicProfileScreen extends StatelessWidget {
     final bio = (profile['bio'] ?? '').toString();
 
     final skills = profile['skills'] is List
-        ? (profile['skills'] as List)
-            .map((skill) => skill.toString())
-            .toList()
+        ? (profile['skills'] as List).map((skill) => skill.toString()).toList()
         : <String>[];
 
     return Scaffold(
@@ -33,10 +24,7 @@ class PublicProfileScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text(
           'Student Profile',
-          style: TextStyle(
-            color: profileNavy,
-            fontWeight: FontWeight.w800,
-          ),
+          style: TextStyle(color: navy, fontWeight: FontWeight.w800),
         ),
       ),
       body: ListView(
@@ -49,14 +37,14 @@ class PublicProfileScreen extends StatelessWidget {
               width: 105,
               height: 105,
               decoration: BoxDecoration(
-                color: profileLightBlue,
+                color: lightBlue,
                 borderRadius: BorderRadius.circular(35),
               ),
               child: Center(
                 child: Text(
                   name.isNotEmpty ? name[0].toUpperCase() : 'S',
                   style: const TextStyle(
-                    color: profileBlue,
+                    color: primaryBlue,
                     fontSize: 43,
                     fontWeight: FontWeight.w800,
                   ),
@@ -71,7 +59,7 @@ class PublicProfileScreen extends StatelessWidget {
             name,
             textAlign: TextAlign.center,
             style: const TextStyle(
-              color: profileNavy,
+              color: navy,
               fontSize: 23,
               fontWeight: FontWeight.w800,
             ),
@@ -82,10 +70,7 @@ class PublicProfileScreen extends StatelessWidget {
             Text(
               major,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: profileMuted,
-                fontSize: 14,
-              ),
+              style: const TextStyle(color: mutedText, fontSize: 14),
             ),
           ],
 
@@ -122,12 +107,12 @@ class PublicProfileScreen extends StatelessWidget {
               children: [
                 const Row(
                   children: [
-                    Icon(Icons.code_rounded, color: profileBlue),
+                    Icon(Icons.code_rounded, color: primaryBlue),
                     SizedBox(width: 9),
                     Text(
                       'Skills',
                       style: TextStyle(
-                        color: profileNavy,
+                        color: navy,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -137,7 +122,7 @@ class PublicProfileScreen extends StatelessWidget {
                 if (skills.isEmpty)
                   const Text(
                     'No skills added yet.',
-                    style: TextStyle(color: profileMuted),
+                    style: TextStyle(color: mutedText),
                   )
                 else
                   Wrap(
@@ -146,10 +131,10 @@ class PublicProfileScreen extends StatelessWidget {
                     children: skills.map((skill) {
                       return Chip(
                         label: Text(skill),
-                        backgroundColor: profileLightBlue,
+                        backgroundColor: lightBlue,
                         side: BorderSide.none,
                         labelStyle: const TextStyle(
-                          color: profileNavy,
+                          color: navy,
                           fontWeight: FontWeight.w600,
                         ),
                       );
@@ -164,23 +149,21 @@ class PublicProfileScreen extends StatelessWidget {
           SizedBox(
             height: 50,
             child: FilledButton.icon(
-             onPressed: () {
-  Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (_) => PrivateChatScreen(
-        otherProfile: profile,
-      ),
-    ),
-  );
-},
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => PrivateChatScreen(otherProfile: profile),
+                  ),
+                );
+              },
               icon: const Icon(Icons.chat_bubble_outline_rounded),
               label: const Text(
                 'Message',
                 style: TextStyle(fontWeight: FontWeight.w800),
               ),
               style: FilledButton.styleFrom(
-                backgroundColor: profileBlue,
+                backgroundColor: primaryBlue,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -209,7 +192,7 @@ class PublicProfileScreen extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: profileBlue, size: 23),
+          Icon(icon, color: primaryBlue, size: 23),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -218,17 +201,14 @@ class PublicProfileScreen extends StatelessWidget {
                 Text(
                   title,
                   style: const TextStyle(
-                    color: profileNavy,
+                    color: navy,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 5),
                 Text(
                   value,
-                  style: const TextStyle(
-                    color: profileMuted,
-                    fontSize: 13,
-                  ),
+                  style: const TextStyle(color: mutedText, fontSize: 13),
                 ),
               ],
             ),

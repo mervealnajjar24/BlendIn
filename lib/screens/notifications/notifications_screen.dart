@@ -1,13 +1,8 @@
-
-import 'package:flutter/material.dart';
+// The signed-in user's in-app notifications.
+import 'package:blendin/theme/app_colors.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-
-const Color _primaryBlue = Color(0xFF3478E5);
-const Color _lightBlue = Color(0xFFDCEEFF);
-const Color _navy = Color(0xFF17365D);
-const Color _background = Color(0xFFF5F9FF);
-const Color _muted = Color(0xFF74849A);
+import 'package:flutter/material.dart';
 
 class NotificationsScreen extends StatelessWidget {
   const NotificationsScreen({super.key});
@@ -84,20 +79,15 @@ class NotificationsScreen extends StatelessWidget {
     final user = FirebaseAuth.instance.currentUser;
 
     if (user == null) {
-      return const Scaffold(
-        body: Center(child: Text('Please sign in.')),
-      );
+      return const Scaffold(body: Center(child: Text('Please sign in.')));
     }
 
     return Scaffold(
-      backgroundColor: _background,
+      backgroundColor: backgroundBlue,
       appBar: AppBar(
         title: const Text(
           'Notifications',
-          style: TextStyle(
-            color: _navy,
-            fontWeight: FontWeight.w800,
-          ),
+          style: TextStyle(color: navy, fontWeight: FontWeight.w800),
         ),
         actions: [
           StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -130,7 +120,7 @@ class NotificationsScreen extends StatelessWidget {
                 child: const Text(
                   'Read all',
                   style: TextStyle(
-                    color: _primaryBlue,
+                    color: primaryBlue,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -152,7 +142,7 @@ class NotificationsScreen extends StatelessWidget {
                 child: Text(
                   'Could not load notifications. Please check Firestore rules.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: _muted),
+                  style: TextStyle(color: mutedText),
                 ),
               ),
             );
@@ -160,7 +150,7 @@ class NotificationsScreen extends StatelessWidget {
 
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
-              child: CircularProgressIndicator(color: _primaryBlue),
+              child: CircularProgressIndicator(color: primaryBlue),
             );
           }
 
@@ -177,12 +167,12 @@ class NotificationsScreen extends StatelessWidget {
                       width: 100,
                       height: 100,
                       decoration: BoxDecoration(
-                        color: _lightBlue,
+                        color: lightBlue,
                         borderRadius: BorderRadius.circular(30),
                       ),
                       child: const Icon(
                         Icons.notifications_none_rounded,
-                        color: _primaryBlue,
+                        color: primaryBlue,
                         size: 48,
                       ),
                     ),
@@ -190,7 +180,7 @@ class NotificationsScreen extends StatelessWidget {
                     const Text(
                       'You are all caught up!',
                       style: TextStyle(
-                        color: _navy,
+                        color: navy,
                         fontSize: 21,
                         fontWeight: FontWeight.w800,
                       ),
@@ -199,10 +189,7 @@ class NotificationsScreen extends StatelessWidget {
                     const Text(
                       'New updates from your projects and teammates will appear here.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: _muted,
-                        height: 1.6,
-                      ),
+                      style: TextStyle(color: mutedText, height: 1.6),
                     ),
                   ],
                 ),
@@ -213,7 +200,7 @@ class NotificationsScreen extends StatelessWidget {
           return ListView.separated(
             padding: const EdgeInsets.all(16),
             itemCount: notifications.length,
-            separatorBuilder: (_, _)  => const SizedBox(height: 10),
+            separatorBuilder: (_, _) => const SizedBox(height: 10),
             itemBuilder: (context, index) {
               final notification = notifications[index];
               final data = notification.data();
@@ -259,15 +246,15 @@ class NotificationsScreen extends StatelessWidget {
                     onTap: () async {
                       if (!isRead) {
                         try {
-                          await notification.reference.update({
-                            'isRead': true,
-                          });
+                          await notification.reference.update({'isRead': true});
                         } catch (e) {
                           if (!context.mounted) return;
 
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text('Could not update notification: $e'),
+                              content: Text(
+                                'Could not update notification: $e',
+                              ),
                             ),
                           );
                         }
@@ -277,9 +264,7 @@ class NotificationsScreen extends StatelessWidget {
                       padding: const EdgeInsets.all(15),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(17),
-                        border: Border.all(
-                          color: const Color(0xFFE4EDF8),
-                        ),
+                        border: Border.all(color: const Color(0xFFE4EDF8)),
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -288,12 +273,12 @@ class NotificationsScreen extends StatelessWidget {
                             width: 47,
                             height: 47,
                             decoration: BoxDecoration(
-                              color: _lightBlue,
+                              color: lightBlue,
                               borderRadius: BorderRadius.circular(14),
                             ),
                             child: Icon(
                               notificationIcon(type),
-                              color: _primaryBlue,
+                              color: primaryBlue,
                               size: 24,
                             ),
                           ),
@@ -305,7 +290,7 @@ class NotificationsScreen extends StatelessWidget {
                                 Text(
                                   title,
                                   style: const TextStyle(
-                                    color: _navy,
+                                    color: navy,
                                     fontWeight: FontWeight.w800,
                                     fontSize: 14,
                                   ),
@@ -315,7 +300,7 @@ class NotificationsScreen extends StatelessWidget {
                                   Text(
                                     body,
                                     style: const TextStyle(
-                                      color: _muted,
+                                      color: mutedText,
                                       fontSize: 13,
                                       height: 1.4,
                                     ),
@@ -325,7 +310,7 @@ class NotificationsScreen extends StatelessWidget {
                                 Text(
                                   timeAgo(data['createdAt']),
                                   style: const TextStyle(
-                                    color: _muted,
+                                    color: mutedText,
                                     fontSize: 11,
                                   ),
                                 ),
@@ -338,7 +323,7 @@ class NotificationsScreen extends StatelessWidget {
                               height: 9,
                               margin: const EdgeInsets.only(top: 5),
                               decoration: const BoxDecoration(
-                                color: _primaryBlue,
+                                color: primaryBlue,
                                 shape: BoxShape.circle,
                               ),
                             ),

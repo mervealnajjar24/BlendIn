@@ -1,0 +1,19 @@
+{
+  "files.exclude": {
+    ".agents": true,
+    ".dart_tool": true,
+    ".firebase": true,
+    ".idea": true,
+    ".metadata": true,
+    ".flutter-plugins-dependencies": true,
+    "build": true,
+    "ios": true,
+    "linux": true,
+    "macos": true,
+    "web": true,
+    "windows": true,
+    "*.iml": true,
+    "flutter_error.txt": true,
+    "skills-lock.json": true
+  }
+}
