@@ -1,7 +1,10 @@
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../services/notification_service.dart';
 
 const Color chatBlue = Color(0xFF3478E5);
 const Color chatLightBlue = Color(0xFFDCEEFF);
@@ -47,6 +50,21 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
         .doc(chatId);
 
     chatReady = ensureChat();
+    unawaited(markNotificationAsRead());
+  }
+
+  // Opening the chat clears its notification, if there is one.
+  Future<void> markNotificationAsRead() async {
+    try {
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(currentUser.uid)
+          .collection('notifications')
+          .doc('message_$chatId')
+          .update({'isRead': true});
+    } catch (_) {
+      // There is no notification for this chat.
+    }
   }
 
   Future<void> ensureChat() async {
@@ -94,6 +112,16 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
         'lastMessageAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
+
+      unawaited(
+        sendNotification(
+          recipientId: otherUid,
+          type: 'message',
+          sourceId: chatId,
+          title: 'New message from ${currentUserName()}',
+          body: text,
+        ),
+      );
 
       messageController.clear();
     } catch (e) {

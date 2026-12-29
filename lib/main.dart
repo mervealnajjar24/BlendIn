@@ -1,4 +1,6 @@
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'screens/discover_screen.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -10,6 +12,7 @@ import 'screens/project_details_screen.dart';
 import 'screens/notifications_screen.dart';
 import 'screens/people_screen.dart';
 import 'screens/private_chat_screen.dart';
+import 'services/notification_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -398,7 +401,7 @@ class HomeScreen extends StatelessWidget {
                 children: [
                   const Expanded(
                     child: Text(
-                      'Recommended projects',
+                      'Latest projects',
                       style: TextStyle(
                         color: navy,
                         fontSize: 19,
@@ -423,25 +426,7 @@ class HomeScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
 
-              const _RecommendedProjectCard(
-                name: 'EcoTrack',
-                category: 'Environment',
-                description:
-                    'A smart app for greener university campuses.',
-                skills: 'Flutter · Firebase · IoT',
-                members: '2/4 members',
-                icon: Icons.eco_rounded,
-              ),
-              const SizedBox(height: 14),
-              const _RecommendedProjectCard(
-                name: 'AI Study Assistant',
-                category: 'Artificial Intelligence',
-                description:
-                    'A personalized learning platform powered by AI.',
-                skills: 'Python · AI · UI/UX',
-                members: '3/5 members',
-                icon: Icons.auto_awesome_rounded,
-              ),
+              const _LatestProjects(),
               const SizedBox(height: 20),
               const Center(
                 child: Text(
@@ -531,6 +516,90 @@ class _QuickActionCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+// Shows the newest projects that the user can still join.
+class _LatestProjects extends StatefulWidget {
+  const _LatestProjects();
+
+  @override
+  State<_LatestProjects> createState() => _LatestProjectsState();
+}
+
+class _LatestProjectsState extends State<_LatestProjects> {
+  final projectsStream = FirebaseFirestore.instance
+      .collection('projects')
+      .orderBy('createdAt', descending: true)
+      .limit(20)
+      .snapshots();
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: projectsStream,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const Text(
+            'Could not load projects.',
+            style: TextStyle(color: mutedText),
+          );
+        }
+
+        if (!snapshot.hasData) {
+          return const Center(
+            child: CircularProgressIndicator(color: primaryBlue),
+          );
+        }
+
+        final cards = <Widget>[];
+
+        for (final doc in snapshot.data!.docs) {
+          if (cards.length == 2) break;
+
+          final data = doc.data();
+          final rawIds = data['memberIds'];
+          final memberIds = <String>{
+            if (rawIds is List) ...rawIds.map((id) => id.toString()),
+            if (data['ownerId'] != null) data['ownerId'].toString(),
+          };
+          final teamSize = (data['teamSize'] as num?)?.toInt() ?? 4;
+
+          if (memberIds.contains(uid) || memberIds.length >= teamSize) {
+            continue;
+          }
+
+          final rawSkills = data['skills'];
+
+          cards.add(
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: _RecommendedProjectCard(
+                name: data['title']?.toString() ?? 'Untitled Project',
+                category: data['category']?.toString() ?? 'Other',
+                description: data['description']?.toString() ?? '',
+                skills: rawSkills is List
+                    ? rawSkills.join(' · ')
+                    : rawSkills?.toString() ?? '',
+                members: '${memberIds.length}/$teamSize members',
+                icon: Icons.lightbulb_outline_rounded,
+              ),
+            ),
+          );
+        }
+
+        if (cards.isEmpty) {
+          return const Text(
+            'No open projects yet. Create the first one!',
+            style: TextStyle(color: mutedText),
+          );
+        }
+
+        return Column(children: cards);
+      },
     );
   }
 }
@@ -2351,6 +2420,9 @@ Future<void> _updateStatus(
 
   try {
     final db = FirebaseFirestore.instance;
+    var notifyUserId = '';
+    var notifyProjectId = '';
+    var projectTitle = '';
 
     await db.runTransaction((transaction) async {
       // Read the request and validate its current state.
@@ -2375,6 +2447,10 @@ Future<void> _updateStatus(
       if (projectId.isEmpty || requesterId.isEmpty) {
         throw Exception('The request data is incomplete.');
       }
+
+      notifyUserId = requesterId;
+      notifyProjectId = projectId;
+      projectTitle = requestData['projectTitle']?.toString() ?? '';
 
       if (requesterId == user.uid) {
         throw Exception('You cannot join your own project.');
@@ -2428,15 +2504,28 @@ Future<void> _updateStatus(
       transaction.update(projectRef, {
         'memberIds': currentMembers,
         'members': currentMembers.length,
+        // Someone who returns is no longer a former member.
         'formerMembers': List<String>.from(
           projectData['formerMembers'] ?? <String>[],
-        ),
+        )..remove(requesterId),
       });
 
       transaction.update(requestRef, {
         'status': 'accepted',
       });
     });
+
+    unawaited(
+      sendNotification(
+        recipientId: notifyUserId,
+        type: 'project',
+        sourceId: notifyProjectId,
+        title: status == 'accepted'
+            ? 'Join request accepted'
+            : 'Join request declined',
+        body: projectTitle,
+      ),
+    );
 
     if (!context.mounted) return;
 

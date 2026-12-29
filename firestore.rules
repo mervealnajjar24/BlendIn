@@ -1,0 +1,738 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================
+    // USER PROFILES
+    // =========================
+    match /users/{userId} {
+
+      allow get: if request.auth != null;
+      allow list: if false;
+
+      allow create: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() > 0
+        && request.resource.data.displayName.size() <= 100;
+
+      allow update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() > 0
+        && request.resource.data.displayName.size() <= 100
+        && request.resource.data.get('university', '') is string
+        && request.resource.data.get('major', '') is string
+        && request.resource.data.get('bio', '') is string
+        && request.resource.data.get('skills', []) is list
+        && request.resource.data.get('notificationsEnabled', true) is bool
+        && request.resource.data.get('projectUpdatesEnabled', true) is bool
+        && request.resource.data.get('messageNotificationsEnabled', true) is bool
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly([
+            'displayName',
+            'university',
+            'major',
+            'bio',
+            'skills',
+            'notificationsEnabled',
+            'projectUpdatesEnabled',
+            'messageNotificationsEnabled',
+            'updatedAt'
+          ]);
+
+      allow delete: if false;
+
+      // =========================
+      // USER NOTIFICATIONS
+      // =========================
+      match /notifications/{notificationId} {
+
+        allow read: if request.auth != null
+          && request.auth.uid == userId;
+
+        function wants(setting) {
+          let user = get(/databases/$(database)/documents/users/$(userId)).data;
+
+          return user.get('notificationsEnabled', true)
+            && user.get(setting, true);
+        }
+
+        // A student asked to join the recipient's project.
+        function isJoinRequest(data) {
+          let requestId = data.sourceId + '_' + request.auth.uid;
+          let joinRequest = get(
+            /databases/$(database)/documents/join_requests/$(requestId)
+          ).data;
+
+          return data.type == 'join_request'
+            && notificationId == 'join_request_' + requestId
+            && joinRequest.projectOwnerId == userId
+            && joinRequest.status == 'pending'
+            && wants('projectUpdatesEnabled');
+        }
+
+        // The project owner answered the recipient's join request.
+        function isRequestAnswer(data) {
+          let requestId = data.sourceId + '_' + userId;
+          let joinRequest = get(
+            /databases/$(database)/documents/join_requests/$(requestId)
+          ).data;
+
+          return data.type == 'project'
+            && notificationId == 'project_' + data.sourceId
+            && joinRequest.projectOwnerId == request.auth.uid
+            && joinRequest.status in ['accepted', 'rejected']
+            && wants('projectUpdatesEnabled');
+        }
+
+        // The sender gave the recipient a task.
+        function isTask(data) {
+          let task = get(
+            /databases/$(database)/documents/projects/$(data.sourceId)/tasks/$(data.taskId)
+          ).data;
+
+          return data.type == 'task'
+            && notificationId == 'task_' + data.taskId
+            && task.createdBy == request.auth.uid
+            && task.assignedTo == userId
+            && wants('projectUpdatesEnabled');
+        }
+
+        // The sender and the recipient share a private chat.
+        function isMessage(data) {
+          let chat = get(
+            /databases/$(database)/documents/private_chats/$(data.sourceId)
+          ).data;
+
+          return data.type == 'message'
+            && notificationId == 'message_' + data.sourceId
+            && chat.participants.hasAll([request.auth.uid, userId])
+            && wants('messageNotificationsEnabled');
+        }
+
+        function isValidNotification() {
+          let data = request.resource.data;
+
+          return request.auth != null
+            && request.auth.uid != userId
+            && data.keys().hasOnly([
+              'type',
+              'sourceId',
+              'taskId',
+              'senderId',
+              'title',
+              'body',
+              'isRead',
+              'createdAt'
+            ])
+            && data.senderId == request.auth.uid
+            && data.title is string
+            && data.title.size() <= 200
+            && data.body is string
+            && data.body.size() <= 1000
+            && data.isRead == false
+            && data.createdAt == request.time
+            && (
+              (data.type == 'join_request' && isJoinRequest(data))
+              || (data.type == 'project' && isRequestAnswer(data))
+              || (data.type == 'task' && isTask(data))
+              || (data.type == 'message' && isMessage(data))
+            );
+        }
+
+        // Update is needed because a repeated event reuses the same document.
+        allow create, update: if isValidNotification();
+
+        // The recipient can mark a notification as read.
+        allow update: if request.auth != null
+          && request.auth.uid == userId
+          && request.resource.data.diff(resource.data)
+            .affectedKeys().hasOnly(['isRead'])
+          && request.resource.data.isRead is bool;
+
+        allow delete: if request.auth != null
+          && request.auth.uid == userId;
+      }
+    }
+
+
+    // =========================
+    // PUBLIC USER PROFILES
+    // =========================
+    match /public_profiles/{userId} {
+
+      allow read: if request.auth != null;
+
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.uid == userId
+        && request.resource.data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'university',
+          'major',
+          'bio',
+          'skills',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.displayName is string
+        && request.resource.data.university is string
+        && request.resource.data.major is string
+        && request.resource.data.bio is string
+        && request.resource.data.skills is list;
+
+      allow delete: if false;
+    }
+
+
+    // =========================
+    // PROJECTS
+    // =========================
+    match /projects/{projectId} {
+
+      allow read: if request.auth != null;
+
+      // A new project starts with its owner as the only member.
+      allow create: if request.auth != null
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.memberIds == [request.auth.uid]
+        && request.resource.data.members == 1
+        && request.resource.data.teamSize is int
+        && request.resource.data.teamSize >= 2
+        && request.resource.data.teamSize <= 10
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.createdAt == request.time;
+
+      // PROJECT FILES LINK
+      allow update: if request.auth != null
+        && resource.data.ownerId == request.auth.uid
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly(['filesFolderUrl'])
+        && request.resource.data.filesFolderUrl is string
+        && request.resource.data.filesFolderUrl.size() <= 2000
+        && request.resource.data.filesFolderUrl.matches('https://.*');
+
+      // PROJECT MEMBERSHIP
+      allow update: if request.auth != null
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly([
+            'memberIds',
+            'members',
+            'formerMembers'
+          ])
+        && request.resource.data.memberIds is list
+        && request.resource.data.members is int
+        && request.resource.data.members
+          == request.resource.data.memberIds.size()
+        && request.resource.data.members
+          <= resource.data.teamSize
+        && request.resource.data.memberIds
+          .hasAll([resource.data.ownerId])
+        && request.resource.data.formerMembers is list
+        && (
+          // TEAM LEADER
+          resource.data.ownerId == request.auth.uid
+
+          ||
+
+          // REGULAR MEMBER LEAVING THE TEAM
+          (
+            request.auth.uid != resource.data.ownerId
+            && resource.data.memberIds.hasAny([
+              request.auth.uid
+            ])
+            && !request.resource.data.memberIds.hasAny([
+              request.auth.uid
+            ])
+            && request.resource.data.memberIds.size()
+              == resource.data.memberIds.size() - 1
+            && resource.data.memberIds.hasAll(
+              request.resource.data.memberIds
+            )
+            && request.resource.data.formerMembers.toSet()
+              == resource.data.get('formerMembers', []).toSet()
+                .union([request.auth.uid].toSet())
+          )
+        );
+
+      allow delete: if request.auth != null
+        && resource.data.ownerId == request.auth.uid;
+
+
+      // =========================
+      // TEAM CHAT
+      // =========================
+      match /messages/{messageId} {
+
+        function isFullTeamMember() {
+          let project = get(
+            /databases/$(database)/documents/projects/$(projectId)
+          ).data;
+
+          return request.auth != null
+            && project.memberIds is list
+            && project.teamSize is int
+            && project.members is int
+            && project.memberIds.size() == project.teamSize
+            && project.members == project.teamSize
+            && project.memberIds.hasAny([
+              request.auth.uid
+            ]);
+        }
+
+        allow read: if isFullTeamMember();
+
+        allow create: if isFullTeamMember()
+          && request.resource.data.keys().hasAll([
+            'text',
+            'senderId',
+            'senderEmail',
+            'createdAt'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'text',
+            'senderId',
+            'senderEmail',
+            'createdAt'
+          ])
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 2000
+          && request.resource.data.senderEmail is string
+          && request.resource.data.createdAt == request.time;
+
+        allow update, delete: if false;
+      }
+
+
+      // =========================
+      // TEAM TASKS
+      // =========================
+      match /tasks/{taskId} {
+
+        function projectData() {
+          return get(
+            /databases/$(database)/documents/projects/$(projectId)
+          ).data;
+        }
+
+        function isFullTeamMember() {
+          let project = projectData();
+
+          return request.auth != null
+            && project.memberIds is list
+            && project.teamSize is int
+            && project.members is int
+            && project.memberIds.size() == project.teamSize
+            && project.members == project.teamSize
+            && project.memberIds.hasAny([
+              request.auth.uid
+            ]);
+        }
+
+        function isTeamLeader() {
+          return isFullTeamMember()
+            && projectData().ownerId == request.auth.uid;
+        }
+
+        allow read: if isFullTeamMember();
+
+        // Only team leader can create tasks.
+        allow create: if isTeamLeader()
+          && request.resource.data.keys().hasAll([
+            'title',
+            'description',
+            'status',
+            'assignedTo',
+            'createdBy',
+            'createdAt'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'title',
+            'description',
+            'status',
+            'assignedTo',
+            'createdBy',
+            'createdAt'
+          ])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 200
+          && request.resource.data.description is string
+          && request.resource.data.description.size() <= 2000
+          && request.resource.data.status == 'To Do'
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.assignedTo is string
+          && request.resource.data.assignedTo.size() > 0
+          && request.resource.data.assignedTo.size() <= 128
+          && request.resource.data.assignedTo
+            in projectData().memberIds
+          && request.resource.data.createdAt == request.time;
+
+        // Assigned member or team leader can change status.
+        allow update: if isFullTeamMember()
+          && request.resource.data.diff(resource.data)
+            .affectedKeys().hasOnly([
+              'status'
+            ])
+          && request.resource.data.status in [
+            'To Do',
+            'In Progress',
+            'Done'
+          ]
+          && (
+            resource.data.assignedTo == request.auth.uid
+            || projectData().ownerId == request.auth.uid
+          );
+
+        // Task creator or team leader can delete.
+        allow delete: if isFullTeamMember()
+          && (
+            resource.data.createdBy == request.auth.uid
+            || projectData().ownerId == request.auth.uid
+          );
+      }
+
+
+      // =========================
+      // TEAM IDEAS
+      // =========================
+      match /ideas/{ideaId} {
+
+        function projectData() {
+          return get(
+            /databases/$(database)/documents/projects/$(projectId)
+          ).data;
+        }
+
+        function isFullTeamMember() {
+          let project = projectData();
+
+          return request.auth != null
+            && project.memberIds is list
+            && project.teamSize is int
+            && project.members is int
+            && project.memberIds.size() == project.teamSize
+            && project.members == project.teamSize
+            && project.memberIds.hasAny([
+              request.auth.uid
+            ]);
+        }
+
+        allow read: if isFullTeamMember();
+
+        allow create: if isFullTeamMember()
+          && request.resource.data.keys().hasAll([
+            'title',
+            'description',
+            'createdBy',
+            'createdByName',
+            'createdAt'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'title',
+            'description',
+            'createdBy',
+            'createdByName',
+            'createdAt'
+          ])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 150
+          && request.resource.data.description is string
+          && request.resource.data.description.size() <= 2000
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdByName is string
+          && request.resource.data.createdByName.size() <= 100
+          && request.resource.data.createdAt == request.time;
+
+        // Creator or team leader can delete an idea.
+        allow delete: if isFullTeamMember()
+          && (
+            resource.data.createdBy == request.auth.uid
+            || projectData().ownerId == request.auth.uid
+          );
+
+        allow update: if false;
+
+
+        // =========================
+        // IDEA VOTES
+        // =========================
+        match /votes/{userId} {
+
+          allow read: if isFullTeamMember();
+
+          allow create: if isFullTeamMember()
+            && request.auth.uid == userId
+            && request.resource.data.keys().hasOnly([
+              'userId',
+              'createdAt'
+            ])
+            && request.resource.data.userId == request.auth.uid
+            && request.resource.data.createdAt == request.time;
+
+          allow delete: if isFullTeamMember()
+            && request.auth.uid == userId;
+
+          allow update: if false;
+        }
+
+
+        // =========================
+        // IDEA COMMENTS
+        // =========================
+        match /comments/{commentId} {
+
+          allow read: if isFullTeamMember();
+
+          allow create: if isFullTeamMember()
+            && request.resource.data.keys().hasAll([
+              'text',
+              'createdBy',
+              'createdByName',
+              'createdAt'
+            ])
+            && request.resource.data.keys().hasOnly([
+              'text',
+              'createdBy',
+              'createdByName',
+              'createdAt'
+            ])
+            && request.resource.data.text is string
+            && request.resource.data.text.size() > 0
+            && request.resource.data.text.size() <= 1000
+            && request.resource.data.createdBy == request.auth.uid
+            && request.resource.data.createdByName is string
+            && request.resource.data.createdByName.size() <= 100
+            && request.resource.data.createdAt == request.time;
+
+          allow delete: if isFullTeamMember()
+            && (
+              resource.data.createdBy == request.auth.uid
+              || projectData().ownerId == request.auth.uid
+            );
+
+          allow update: if false;
+        }
+      }
+
+    } // END PROJECTS
+
+
+    // =========================
+    // PRIVATE CHATS
+    // =========================
+    match /private_chats/{chatId} {
+
+      function isChatMember() {
+        return request.auth != null
+          && resource.data.participants is list
+          && request.auth.uid in resource.data.participants;
+      }
+
+      // The app checks whether a chat exists before creating it, so reading
+      // a chat that does not exist yet must be allowed.
+      allow get: if request.auth != null
+        && (resource == null || isChatMember());
+
+      // Kept to this one condition, because it has to match the app's
+      // "participants array-contains uid" query.
+      allow list: if request.auth != null
+        && request.auth.uid in resource.data.participants;
+
+      // Create a private chat with exactly two different users.
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasAll([
+          'participants',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'participants',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.participants is list
+        && request.resource.data.participants.size() == 2
+        && request.resource.data.participants[0] is string
+        && request.resource.data.participants[1] is string
+        && request.resource.data.participants[0]
+          != request.resource.data.participants[1]
+        && chatId == request.resource.data.participants[0]
+          + '_' + request.resource.data.participants[1]
+        && request.resource.data.participants.hasAny([
+          request.auth.uid
+        ])
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      // Participants can update only the conversation preview.
+      allow update: if isChatMember()
+        && request.resource.data.participants
+          == resource.data.participants
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly([
+            'lastMessage',
+            'lastMessageAt',
+            'updatedAt'
+          ])
+        && request.resource.data.lastMessage is string
+        && request.resource.data.lastMessage.size() <= 2000
+        && request.resource.data.lastMessageAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if false;
+
+
+      // =========================
+      // PRIVATE CHAT MESSAGES
+      // =========================
+      match /messages/{messageId} {
+
+        function isChatMember() {
+          let chat = get(
+            /databases/$(database)/documents/private_chats/$(chatId)
+          ).data;
+
+          return request.auth != null
+            && chat.participants is list
+            && request.auth.uid in chat.participants;
+        }
+
+        // Only participants can read messages.
+        allow read: if isChatMember();
+
+        // A participant can send messages as themselves.
+        allow create: if isChatMember()
+          && request.resource.data.keys().hasAll([
+            'text',
+            'senderId',
+            'createdAt'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'text',
+            'senderId',
+            'createdAt'
+          ])
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 2000
+          && request.resource.data.createdAt == request.time;
+
+        allow update, delete: if false;
+      }
+    }
+
+
+    // =========================
+    // JOIN REQUESTS
+    // =========================
+    match /join_requests/{requestId} {
+
+      allow get: if request.auth != null
+        && (
+          resource == null
+          || resource.data.requesterId == request.auth.uid
+          || resource.data.projectOwnerId == request.auth.uid
+        );
+
+      allow list: if request.auth != null
+        && (
+          resource.data.requesterId == request.auth.uid
+          || resource.data.projectOwnerId == request.auth.uid
+        );
+
+      allow create: if request.auth != null
+        && request.resource.data.requesterId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.projectId is string
+        && requestId == request.resource.data.projectId
+          + '_' + request.auth.uid
+        && request.resource.data.projectOwnerId is string
+        && exists(
+          /databases/$(database)/documents/projects/$(request.resource.data.projectId)
+        )
+        && get(
+          /databases/$(database)/documents/projects/$(request.resource.data.projectId)
+        ).data.ownerId == request.resource.data.projectOwnerId
+        && get(
+          /databases/$(database)/documents/projects/$(request.resource.data.projectId)
+        ).data.members
+          < get(
+            /databases/$(database)/documents/projects/$(request.resource.data.projectId)
+          ).data.teamSize;
+
+      // Someone who was rejected, removed or left can ask again.
+      allow update: if request.auth != null
+        && resource.data.requesterId == request.auth.uid
+        && resource.data.status in ['accepted', 'rejected']
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly([
+            'status',
+            'createdAt',
+            'projectTitle',
+            'requesterEmail'
+          ])
+        && !(request.auth.uid in get(
+          /databases/$(database)/documents/projects/$(resource.data.projectId)
+        ).data.memberIds)
+        && get(
+          /databases/$(database)/documents/projects/$(resource.data.projectId)
+        ).data.members
+          < get(
+            /databases/$(database)/documents/projects/$(resource.data.projectId)
+          ).data.teamSize;
+
+      // The project owner accepts or rejects.
+      allow update: if request.auth != null
+        && resource.data.projectOwnerId == request.auth.uid
+        && get(
+          /databases/$(database)/documents/projects/$(resource.data.projectId)
+        ).data.ownerId == request.auth.uid
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly([
+            'status'
+          ])
+        && request.resource.data.status in [
+          'accepted',
+          'rejected'
+        ]
+        && (
+          request.resource.data.status == 'rejected'
+          ||
+          (
+            getAfter(
+              /databases/$(database)/documents/projects/$(resource.data.projectId)
+            ).data.memberIds is list
+            && getAfter(
+              /databases/$(database)/documents/projects/$(resource.data.projectId)
+            ).data.memberIds.hasAny([
+              resource.data.requesterId
+            ])
+            && getAfter(
+              /databases/$(database)/documents/projects/$(resource.data.projectId)
+            ).data.members
+              == getAfter(
+                /databases/$(database)/documents/projects/$(resource.data.projectId)
+              ).data.memberIds.size()
+          )
+        );
+
+      allow delete: if false;
+    }
+
+  }
+}

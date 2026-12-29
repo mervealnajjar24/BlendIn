@@ -1,8 +1,11 @@
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../services/notification_service.dart';
 
 const Color _blue = Color(0xFF3478E5);
 const Color _navy = Color(0xFF17365D);
@@ -950,51 +953,6 @@ class _TeamChatSectionState extends State<_TeamChatSection> {
 }
 
 
-class _ComingSoonSection extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String description;
-
-  const _ComingSoonSection({
-    required this.icon,
-    required this.title,
-    required this.description,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 52, color: _blue),
-            const SizedBox(height: 16),
-            Text(
-              title,
-              style: const TextStyle(
-                color: _navy,
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              description,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: _muted,
-                height: 1.5,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _TeamTasksSection extends StatefulWidget {
   final String projectId;
 
@@ -1063,14 +1021,27 @@ Future<String> _getMemberLabel(String uid) {
     setState(() => isSaving = true);
 
     try {
-      await tasksRef.add({
+      final assignee = assignedTo ?? user.uid;
+
+      final task = await tasksRef.add({
         'title': title,
         'description': description,
         'status': 'To Do',
-        'assignedTo': assignedTo ?? user.uid,
+        'assignedTo': assignee,
         'createdBy': user.uid,
         'createdAt': FieldValue.serverTimestamp(),
       });
+
+      unawaited(
+        sendNotification(
+          recipientId: assignee,
+          type: 'task',
+          sourceId: widget.projectId,
+          taskId: task.id,
+          title: 'New task assigned to you',
+          body: title,
+        ),
+      );
 
       if (!mounted) return;
 
@@ -1425,18 +1396,81 @@ class _ProjectFilesSection extends StatelessWidget {
     required this.projectId,
   });
 
+  // University OneDrive accounts share links on *.sharepoint.com.
+  static bool _isOneDriveLink(Uri? uri) {
+    return uri != null &&
+        uri.scheme == 'https' &&
+        (uri.host == '1drv.ms' ||
+            uri.host == 'onedrive.live.com' ||
+            uri.host.endsWith('.sharepoint.com'));
+  }
+
+  Future<void> _editFolderLink(
+    BuildContext context,
+    String currentUrl,
+  ) async {
+    final formKey = GlobalKey<FormState>();
+    var link = currentUrl;
+
+    final newUrl = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('OneDrive folder link'),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            initialValue: currentUrl,
+            keyboardType: TextInputType.url,
+            decoration: const InputDecoration(
+              hintText: 'https://1drv.ms/...',
+            ),
+            onChanged: (value) => link = value,
+            validator: (value) =>
+                _isOneDriveLink(Uri.tryParse(value?.trim() ?? ''))
+                    ? null
+                    : 'Enter a valid OneDrive link.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) {
+                Navigator.pop(dialogContext, link.trim());
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+
+    if (newUrl == null) return;
+
+    try {
+      await FirebaseFirestore.instance
+          .collection('projects')
+          .doc(projectId)
+          .update({'filesFolderUrl': newUrl});
+    } catch (e) {
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not save link: $e')),
+      );
+    }
+  }
+
   Future<void> _openFolder(
     BuildContext context,
     String folderUrl,
   ) async {
     final uri = Uri.tryParse(folderUrl);
 
-    final isOneDriveLink = uri != null &&
-        uri.scheme == 'https' &&
-        (uri.host == '1drv.ms' ||
-            uri.host == 'onedrive.live.com');
-
-    if (!isOneDriveLink) {
+    if (uri == null || !_isOneDriveLink(uri)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Invalid OneDrive folder link.'),
@@ -1505,6 +1539,9 @@ class _ProjectFilesSection extends StatelessWidget {
         final folderUrl =
             project['filesFolderUrl']?.toString().trim() ?? '';
 
+        final isOwner = project['ownerId'] != null &&
+            project['ownerId'] == FirebaseAuth.instance.currentUser?.uid;
+
         if (folderUrl.isEmpty) {
           return Center(
             child: Padding(
@@ -1536,6 +1573,15 @@ class _ProjectFilesSection extends StatelessWidget {
                       height: 1.5,
                     ),
                   ),
+                  if (isOwner) ...[
+                    const SizedBox(height: 18),
+                    FilledButton.icon(
+                      onPressed: () => _editFolderLink(context, ''),
+                      icon: const Icon(Icons.add_link_rounded),
+                      label: const Text('Add folder link'),
+                      style: FilledButton.styleFrom(backgroundColor: _blue),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -1612,6 +1658,11 @@ class _ProjectFilesSection extends StatelessWidget {
                       fontSize: 12,
                     ),
                   ),
+                  if (isOwner)
+                    TextButton(
+                      onPressed: () => _editFolderLink(context, folderUrl),
+                      child: const Text('Change link'),
+                    ),
                 ],
               ),
             ),

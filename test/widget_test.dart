@@ -1,11 +1,20 @@
-﻿import 'package:flutter_test/flutter_test.dart';
-import 'package:blendin/main.dart';
+import 'package:blendin/screens/auth_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('BlendIn app starts', (WidgetTester tester) async {
-    await tester.pumpWidget(const BlendInApp());
-    await tester.pumpAndSettle();
+  testWidgets('empty sign-in form shows validation errors', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: AuthScreen()));
 
-    expect(find.text('BlendIn'), findsWidgets);
+    final button = find.byType(FilledButton);
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pump();
+
+    expect(find.text('Please enter a valid email address.'), findsOneWidget);
+    expect(
+      find.text('Password must be at least 6 characters.'),
+      findsOneWidget,
+    );
   });
 }

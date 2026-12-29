@@ -1,7 +1,10 @@
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../services/notification_service.dart';
 
 
 const Color blendBlue = Color(0xFF3478E5);
@@ -25,6 +28,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   
 List<Map<String, dynamic>> projects = [];
 
+StreamSubscription<QuerySnapshot<Map<String, dynamic>>>?
+    projectsSubscription;
+
 bool isLoading = true;
 String? loadError;
 
@@ -45,15 +51,30 @@ final List<IconData> projectIcons = const [
 @override
 void initState() {
   super.initState();
-  loadProjects();
+  listenToProjects();
 }
 
-Future<void> loadProjects() async {
+// Keeps the list live: a new or edited project appears without a restart.
+void listenToProjects() {
+  projectsSubscription = FirebaseFirestore.instance
+      .collection('projects')
+      .orderBy('createdAt', descending: true)
+      .snapshots()
+      .listen(
+        showProjects,
+        onError: (Object error) {
+          if (!mounted) return;
+
+          setState(() {
+            isLoading = false;
+            loadError = error.toString();
+          });
+        },
+      );
+}
+
+void showProjects(QuerySnapshot<Map<String, dynamic>> snapshot) {
   try {
-    final snapshot = await FirebaseFirestore.instance
-        .collection('projects')
-        .orderBy('createdAt', descending: true)
-        .get();
 
     final loadedProjects = snapshot.docs.map((doc) {
       final data = doc.data();
@@ -125,10 +146,18 @@ final memberCount = memberIds.isNotEmpty
     'All',
     'AI',
     'Mobile',
+    'Web',
+    'Data Science',
     'Education',
     'Environment',
     'Health',
+    'Other',
   ];
+
+  // Compares whole words, so "ai" matches "AI" but not "email".
+  bool hasWord(String text, String word) {
+    return text.split(RegExp(r'[^a-z0-9]+')).contains(word);
+  }
 
   List<Map<String, dynamic>> get filteredProjects {
     final query = searchController.text.trim().toLowerCase();
@@ -152,11 +181,13 @@ final memberCount = memberIds.isNotEmpty
 
       final matchesCategory = switch (selectedCategory) {
         'All' => true,
-        'AI' => category.contains('artificial intelligence') ||
-            skills.contains('ai') ||
+        'AI' => category == 'artificial intelligence' ||
+            hasWord(skills, 'ai') ||
             skills.contains('machine learning'),
-        'Mobile' => skills.contains('flutter'),
-        _ => category.toLowerCase() == selectedCategory.toLowerCase(),
+        'Mobile' => category == 'mobile development' ||
+            hasWord(skills, 'flutter'),
+        'Web' => category == 'web development',
+        _ => category == selectedCategory.toLowerCase(),
       };
 
       return matchesSearch && matchesCategory;
@@ -165,6 +196,7 @@ final memberCount = memberIds.isNotEmpty
 
   @override
   void dispose() {
+    projectsSubscription?.cancel();
     searchController.dispose();
     super.dispose();
   }
@@ -317,7 +349,10 @@ void showProjectDetails(Map<String, dynamic> project) {
                           final existingRequest =
                               await requestRef.get();
 
-                          if (existingRequest.exists) {
+                          // Only a pending request blocks a new one. Someone
+                          // who was rejected or left may ask again.
+                          if (existingRequest.data()?['status'] ==
+                              'pending') {
                             if (!mounted) return;
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
@@ -339,6 +374,17 @@ void showProjectDetails(Map<String, dynamic> project) {
                             'status': 'pending',
                             'createdAt': FieldValue.serverTimestamp(),
                           });
+
+                          unawaited(
+                            sendNotification(
+                              recipientId: ownerId,
+                              type: 'join_request',
+                              sourceId: projectId,
+                              title: 'New join request',
+                              body: '${currentUserName()} wants to join '
+                                  '${project['name']}',
+                            ),
+                          );
 
                           if (!mounted || !sheetContext.mounted) return;
 
@@ -521,7 +567,23 @@ messenger.showSnackBar(
           ),
           const SizedBox(height: 14),
 
-          if (results.isEmpty)
+          if (isLoading)
+            const Padding(
+              padding: EdgeInsets.all(28),
+              child: Center(
+                child: CircularProgressIndicator(color: blendBlue),
+              ),
+            )
+          else if (loadError != null)
+            const Padding(
+              padding: EdgeInsets.all(28),
+              child: Text(
+                'Could not load projects. Please try again later.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: blendMuted),
+              ),
+            )
+          else if (results.isEmpty)
             Container(
               padding: const EdgeInsets.all(28),
               decoration: BoxDecoration(

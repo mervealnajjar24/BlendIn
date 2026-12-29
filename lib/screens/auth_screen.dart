@@ -68,15 +68,19 @@ Future<void> _submit() async {
       final userEmail = user.email ?? email;
       final defaultName = userEmail.split('@').first;
 
-      await FirebaseFirestore.instance
+      final userRef = FirebaseFirestore.instance
           .collection('users')
-          .doc(user.uid)
-          .set({
+          .doc(user.uid);
+      final existingUser = await userRef.get();
+
+      await userRef.set({
         'uid': user.uid,
         'email': userEmail,
         'displayName': user.displayName ?? defaultName,
         'updatedAt': FieldValue.serverTimestamp(),
-        'createdAt': FieldValue.serverTimestamp(),
+        // Written only for a new account. The rules refuse changing it later.
+        if (!existingUser.exists)
+          'createdAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
       final userProfileSnapshot = await FirebaseFirestore.instance
     .collection('users')
