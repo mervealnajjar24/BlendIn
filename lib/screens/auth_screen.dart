@@ -16,6 +16,7 @@ class AuthScreen extends StatefulWidget {
 
 class _AuthScreenState extends State<AuthScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
@@ -27,6 +28,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   void dispose() {
+    _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
@@ -45,6 +47,8 @@ Future<void> _submit() async {
   try {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
+    // Read now: this screen closes as soon as the account is created.
+    final newName = _isRegister ? _nameController.text.trim() : '';
 
     UserCredential credential;
 
@@ -66,7 +70,13 @@ Future<void> _submit() async {
 
     if (user != null) {
       final userEmail = user.email ?? email;
-      final defaultName = userEmail.split('@').first;
+      final displayName = newName.isNotEmpty
+          ? newName
+          : user.displayName ?? userEmail.split('@').first;
+
+      if (newName.isNotEmpty) {
+        await user.updateDisplayName(newName);
+      }
 
       final userRef = FirebaseFirestore.instance
           .collection('users')
@@ -76,7 +86,7 @@ Future<void> _submit() async {
       await userRef.set({
         'uid': user.uid,
         'email': userEmail,
-        'displayName': user.displayName ?? defaultName,
+        'displayName': displayName,
         'updatedAt': FieldValue.serverTimestamp(),
         // Written only for a new account. The rules refuse changing it later.
         if (!existingUser.exists)
@@ -95,7 +105,7 @@ final publicProfileRef = FirebaseFirestore.instance
 
 await publicProfileRef.set({
   'uid': user.uid,
-  'displayName': userProfileData['displayName'] ?? defaultName,
+  'displayName': userProfileData['displayName'] ?? displayName,
   'university': userProfileData['university'] ?? '',
   'major': userProfileData['major'] ?? '',
   'bio': userProfileData['bio'] ?? '',
@@ -227,6 +237,29 @@ await publicProfileRef.set({
                       ),
                     ),
                     const SizedBox(height: 20),
+                    if (_isRegister) ...[
+                      TextFormField(
+                        controller: _nameController,
+                        textCapitalization: TextCapitalization.words,
+                        autofillHints: const [AutofillHints.name],
+                        decoration: _decoration(
+                          'Full Name',
+                          Icons.person_outline_rounded,
+                        ),
+                        validator: (value) {
+                          final name = value?.trim() ?? '';
+                          if (name.length < 2 || name.length > 50) {
+                            return 'Please enter your name (2-50 characters).';
+                          }
+                          // Everyone can see this name.
+                          if (name.contains('@')) {
+                            return 'Please enter your name, not your email.';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                    ],
                     TextFormField(
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
