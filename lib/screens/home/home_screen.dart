@@ -1,3 +1,6 @@
+// ANA SAYFA
+// Hızlı işlemleri ve en yeni açık projeleri gösterir.
+// عربي: الصفحة الرئيسية.
 // Home tab: quick actions and the latest open projects.
 import 'package:blendin/screens/notifications/notifications_screen.dart';
 import 'package:blendin/screens/projects/create_screen.dart';
@@ -42,6 +45,7 @@ class HomeScreen extends StatelessWidget {
           ],
         ),
         actions: [
+          // BİLDİRİM ZİLİ: okunmamış bildirim sayısını canlı gösterir.
           StreamBuilder<QuerySnapshot>(
             stream: FirebaseAuth.instance.currentUser == null
                 ? null
@@ -354,6 +358,7 @@ class _QuickActionCard extends StatelessWidget {
   }
 }
 
+// EN YENİ PROJELER: Firestore'dan gelir, dolu ekipler ve kendi projelerim gösterilmez.
 // Shows the newest projects that the user can still join.
 class _LatestProjects extends StatefulWidget {
   const _LatestProjects();

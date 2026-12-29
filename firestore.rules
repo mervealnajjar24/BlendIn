@@ -1,3 +1,6 @@
+// GÜVENLİK KURALLARI
+// Her okuma ve yazma isteği Firebase sunucusunda burada kontrol edilir.
+// عربي: قواعد الحماية، مين بيقدر يقرأ ويكتب.
 rules_version = '2';
 
 service cloud.firestore {
@@ -8,6 +11,7 @@ service cloud.firestore {
     // =========================
     match /users/{userId} {
 
+      // E-posta gizliliği: users belgesini sadece sahibi okuyabilir.
       // Holds the email, so only its owner can read it.
       // Other users see public_profiles.
       allow get: if request.auth != null
@@ -202,6 +206,7 @@ service cloud.firestore {
 
       allow read: if request.auth != null;
 
+      // Yeni projede tek üye, projeyi oluşturan kişidir.
       // A new project starts with its owner as the only member.
       allow create: if request.auth != null
         && request.resource.data.ownerId == request.auth.uid
@@ -276,6 +281,7 @@ service cloud.firestore {
       // =========================
       match /messages/{messageId} {
 
+        // Sohbeti sadece tamamlanmış ekibin üyeleri kullanabilir.
         function isFullTeamMember() {
           let project = get(
             /databases/$(database)/documents/projects/$(projectId)
@@ -535,6 +541,7 @@ service cloud.firestore {
     // =========================
     match /private_chats/{chatId} {
 
+      // Özel sohbeti sadece iki katılımcı görebilir.
       function isChatMember() {
         return request.auth != null
           && resource.data.participants is list
@@ -675,6 +682,7 @@ service cloud.firestore {
             /databases/$(database)/documents/projects/$(request.resource.data.projectId)
           ).data.teamSize;
 
+      // Reddedilen veya ayrılan öğrenci tekrar istek gönderebilir.
       // Someone who was rejected, removed or left can ask again.
       allow update: if request.auth != null
         && resource.data.requesterId == request.auth.uid

@@ -1,3 +1,6 @@
+// MESAJLAR SAYFASI
+// Özel sohbetlerin listesini gösterir.
+// عربي: قائمة المحادثات الخاصة.
 // Messages tab: the list of private conversations.
 import 'package:blendin/screens/messages/people_screen.dart';
 import 'package:blendin/screens/messages/private_chat_screen.dart';
@@ -16,6 +19,7 @@ class MessagesScreen extends StatefulWidget {
 class _MessagesScreenState extends State<MessagesScreen> {
   final TextEditingController searchController = TextEditingController();
 
+  // Sohbetleri canlı dinleyen veri akışı (stream).
   Stream<QuerySnapshot<Map<String, dynamic>>>? conversationsStream;
 
   @override
@@ -38,6 +42,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
     super.dispose();
   }
 
+  // Her sohbet için karşı tarafın profilini ve son mesajı yükler.
   Future<List<Map<String, dynamic>>> loadConversations(
     List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
     String currentUid,
@@ -75,6 +80,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
       });
     }
 
+    // Sohbetleri sıralar: en son mesaj gelen en üstte.
     conversations.sort((a, b) {
       final aTime = a['updatedAt'];
       final bTime = b['updatedAt'];
@@ -88,6 +94,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
     return conversations;
   }
 
+  // MESAJ SAATİ: bugünse saat (5:30 PM), eskiyse tarih gösterir.
+  // عربي: هون شكل الساعة.
   String formatMessageTime(dynamic value) {
     if (value is! Timestamp) return '';
 

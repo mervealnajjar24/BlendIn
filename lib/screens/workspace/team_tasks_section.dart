@@ -1,3 +1,6 @@
+// GÖREVLER BÖLÜMÜ
+// Lider görev ekler, üye görevin durumunu değiştirir.
+// عربي: مهام الفريق.
 // Workspace > Tasks: the leader adds tasks, and members update their status.
 import 'dart:async';
 
@@ -38,6 +41,7 @@ class _TeamTasksSectionState extends State<TeamTasksSection> {
     super.dispose();
   }
 
+  // GÖREV EKLEME: görev seçilen üyeye atanır ve ona bildirim gider.
   Future<void> addTask(List<String> memberIds) async {
     final user = FirebaseAuth.instance.currentUser;
     final title = titleController.text.trim();
@@ -92,6 +96,7 @@ class _TeamTasksSectionState extends State<TeamTasksSection> {
     }
   }
 
+  // GÖREV SİLME: önce onay sorulur.
   Future<void> deleteTask(String taskId) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -136,6 +141,7 @@ class _TeamTasksSectionState extends State<TeamTasksSection> {
     }
   }
 
+  // GÖREV DURUMU: To Do, In Progress veya Done.
   Future<void> updateTaskStatus(String taskId, String status) async {
     try {
       await tasksRef.doc(taskId).update({'status': status});

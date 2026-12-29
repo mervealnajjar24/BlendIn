@@ -1,3 +1,6 @@
+// EKİP ÇALIŞMA ALANI
+// Beş bölüm: Chat, Tasks, Members, Files, Ideas.
+// عربي: مساحة عمل الفريق.
 // The team workspace and its tabs: Chat, Tasks, Members, Files and Ideas.
 import 'package:blendin/screens/workspace/project_files_section.dart';
 import 'package:blendin/screens/workspace/team_chat_section.dart';
@@ -28,6 +31,7 @@ class TeamWorkspaceScreen extends StatelessWidget {
             projectTitle,
             style: const TextStyle(color: navy, fontWeight: FontWeight.w800),
           ),
+          // Bölümlerin sekmeleri.
           bottom: const TabBar(
             isScrollable: true,
             labelColor: primaryBlue,
@@ -41,6 +45,7 @@ class TeamWorkspaceScreen extends StatelessWidget {
             ],
           ),
         ),
+        // Her sekmenin içeriği ayrı bir dosyada.
         body: TabBarView(
           children: [
             TeamChatSection(projectId: projectId),

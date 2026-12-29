@@ -1,3 +1,6 @@
+// PROJELERİM SAYFASI
+// Sahibi veya üyesi olduğum projeler.
+// عربي: مشاريعي.
 // The projects that the user owns or has joined.
 import 'package:blendin/screens/projects/project_details_screen.dart';
 import 'package:blendin/theme/app_colors.dart';

@@ -1,3 +1,6 @@
+// GİRİŞ VE KAYIT SAYFASI
+// Firebase Authentication ile e-posta ve şifre kullanılır.
+// عربي: صفحة تسجيل الدخول وإنشاء الحساب.
 // Sign-in and registration with Firebase Authentication.
 import 'package:blendin/theme/app_colors.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -32,6 +35,8 @@ class _AuthScreenState extends State<AuthScreen> {
     super.dispose();
   }
 
+  // GİRİŞ / KAYIT İŞLEMİ: butona basılınca çalışır.
+  // عربي: أهم دالة بالصفحة.
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -49,11 +54,13 @@ class _AuthScreenState extends State<AuthScreen> {
       UserCredential credential;
 
       if (_isRegister) {
+        // Yeni hesap oluşturur. Şifreyi Firebase saklar, biz saklamayız.
         credential = await FirebaseAuth.instance.createUserWithEmailAndPassword(
           email: email,
           password: password,
         );
       } else {
+        // Var olan hesapla giriş yapar.
         credential = await FirebaseAuth.instance.signInWithEmailAndPassword(
           email: email,
           password: password,
@@ -147,6 +154,7 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
+  // Giriş kutularının ortak tasarımı.
   InputDecoration _decoration(String label, IconData icon) {
     return InputDecoration(
       labelText: label,

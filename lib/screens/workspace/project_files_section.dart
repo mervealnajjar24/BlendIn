@@ -1,3 +1,6 @@
+// DOSYALAR BÖLÜMÜ
+// Ekibin OneDrive klasörünün bağlantısı. Dosyalar uygulamada saklanmaz.
+// عربي: رابط ملفات الفريق.
 // Workspace > Files: the link to the team's OneDrive folder.
 import 'package:blendin/theme/app_colors.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -10,6 +13,7 @@ class ProjectFilesSection extends StatelessWidget {
 
   const ProjectFilesSection({super.key, required this.projectId});
 
+  // Bağlantı gerçekten OneDrive mı diye kontrol eder.
   // University OneDrive accounts share links on *.sharepoint.com.
   static bool _isOneDriveLink(Uri? uri) {
     return uri != null &&
@@ -19,6 +23,7 @@ class ProjectFilesSection extends StatelessWidget {
             uri.host.endsWith('.sharepoint.com'));
   }
 
+  // BAĞLANTI EKLEME / DEĞİŞTİRME: sadece proje sahibi yapabilir.
   Future<void> _editFolderLink(BuildContext context, String currentUrl) async {
     final formKey = GlobalKey<FormState>();
     var link = currentUrl;
@@ -73,6 +78,7 @@ class ProjectFilesSection extends StatelessWidget {
     }
   }
 
+  // Klasörü telefonun tarayıcısında veya OneDrive uygulamasında açar.
   Future<void> _openFolder(BuildContext context, String folderUrl) async {
     final uri = Uri.tryParse(folderUrl);
 

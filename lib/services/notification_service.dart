@@ -1,3 +1,6 @@
+// BİLDİRİM SERVİSİ
+// Başka bir kullanıcıya uygulama içi bildirim yazar.
+// عربي: إرسال الإشعارات.
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -24,6 +27,7 @@ Future<void> sendNotification({
     return;
   }
 
+  // Aynı olay tekrar olursa yeni bildirim açılmaz, aynı belge güncellenir.
   final notificationId = switch (type) {
     'join_request' => 'join_request_${sourceId}_${sender.uid}',
     'task' => 'task_$taskId',

@@ -1,3 +1,6 @@
+// PROFİL DÜZENLEME SAYFASI
+// İsim, üniversite, bölüm ve beceriler buradan değiştirilir.
+// عربي: تعديل البروفايل.
 // The form for changing the profile, saved privately and publicly.
 import 'package:blendin/theme/app_colors.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -66,6 +69,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     super.dispose();
   }
 
+  // PROFİLİ KAYDETME: iki yere yazılır.
+  // users: özel bilgiler. public_profiles: herkesin gördüğü bilgiler.
+  // عربي: بينحفظ بمكانين لحماية الإيميل.
   Future<void> saveProfile() async {
     if (!formKey.currentState!.validate() || isSaving) return;
 

@@ -1,3 +1,6 @@
+// KİŞİ ARAMA SAYFASI
+// Diğer öğrencileri bulup profillerini açmayı sağlar.
+// عربي: البحث عن طلاب.
 // Search for other students.
 import 'package:blendin/screens/messages/public_profile_screen.dart';
 import 'package:blendin/theme/app_colors.dart';

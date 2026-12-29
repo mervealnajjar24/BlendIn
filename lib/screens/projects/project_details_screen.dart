@@ -1,3 +1,6 @@
+// PROJE DETAY SAYFASI
+// Proje bilgileri ve ekip çalışma alanına giriş butonu.
+// عربي: تفاصيل المشروع.
 // One project's details, and the button that opens its team workspace.
 import 'package:blendin/screens/workspace/team_workspace_screen.dart';
 import 'package:blendin/theme/app_colors.dart';
@@ -63,6 +66,7 @@ class ProjectDetailsScreen extends StatelessWidget {
           final memberCount = memberIds.length;
           final isMember = user != null && memberIds.contains(user.uid);
           final isFull = memberCount >= teamSize;
+          // Ekip tamamlandı mı? Üye sayısı ekip boyutuna eşitse evet.
           final teamComplete = isFull && memberCount == teamSize;
 
           final rawSkills = data['skills'];
@@ -146,6 +150,8 @@ class ProjectDetailsScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 20),
+              // ÇALIŞMA ALANI BUTONU: sadece üyeye ve ekip tamamsa görünür.
+              // عربي: ما بيفتح إلا إذا اكتمل الفريق.
               if (isMember && teamComplete)
                 FilledButton.icon(
                   onPressed: () {

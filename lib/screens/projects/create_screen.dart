@@ -1,3 +1,6 @@
+// PROJE OLUŞTURMA SAYFASI
+// Yeni proje formu.
+// عربي: إنشاء مشروع جديد.
 // Create tab: the form that adds a new project to Firestore.
 import 'package:blendin/theme/app_colors.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -39,6 +42,8 @@ class _CreateScreenState extends State<CreateScreen> {
     super.dispose();
   }
 
+  // PROJEYİ KAYDETME: form kontrol edilir, proje Firestore'daki projects koleksiyonuna eklenir.
+  // İlk üye, projeyi oluşturan kişidir.
   Future<void> createProject() async {
     if (!formKey.currentState!.validate()) return;
 

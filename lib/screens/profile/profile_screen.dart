@@ -1,3 +1,6 @@
+// PROFİL SAYFASI
+// Kullanıcının kendi bilgilerini ve hesap menüsünü gösterir.
+// عربي: صفحتي الشخصية.
 // Profile tab: the signed-in user's details and account options.
 import 'package:blendin/screens/profile/edit_profile_screen.dart';
 import 'package:blendin/screens/projects/join_requests_screen.dart';
@@ -240,6 +243,8 @@ class ProfileScreen extends StatelessWidget {
               OutlinedButton.icon(
                 onPressed: () async {
                   try {
+                    // ÇIKIŞ YAPMA: oturumu kapatır, giriş ekranına dönülür.
+                    // عربي: تسجيل الخروج.
                     await FirebaseAuth.instance.signOut();
                   } catch (e) {
                     if (!context.mounted) return;

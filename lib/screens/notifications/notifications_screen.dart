@@ -1,3 +1,6 @@
+// BİLDİRİMLER SAYFASI
+// Uygulama içi bildirimleri gösterir.
+// عربي: صفحة الإشعارات.
 // The signed-in user's in-app notifications.
 import 'package:blendin/theme/app_colors.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -16,6 +19,7 @@ class NotificationsScreen extends StatelessWidget {
         .collection('notifications');
   }
 
+  // Tüm bildirimleri tek seferde okundu yapar (batch).
   Future<void> markAllAsRead(
     List<QueryDocumentSnapshot<Map<String, dynamic>>> notifications,
   ) async {
@@ -53,6 +57,8 @@ class NotificationsScreen extends StatelessWidget {
     }
   }
 
+  // GEÇEN SÜRE: "5 min ago" gibi yazıyı hesaplar.
+  // عربي: من كم دقيقة وصل الإشعار.
   String timeAgo(dynamic timestamp) {
     if (timestamp is! Timestamp) return 'Just now';
 
@@ -130,6 +136,7 @@ class NotificationsScreen extends StatelessWidget {
           const SizedBox(width: 8),
         ],
       ),
+      // Bildirimler en yeniden eskiye canlı listelenir.
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: notificationsRef
             .orderBy('createdAt', descending: true)

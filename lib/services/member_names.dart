@@ -1,3 +1,7 @@
+// ÜYE İSİMLERİ SERVİSİ
+// İsimleri public_profiles'tan okur, e-postaya erişmez.
+// Bir kez okunan isim bellekte tutulur (cache).
+// عربي: بيجيب أسماء الأعضاء.
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 const _fallbackName = 'Team member';

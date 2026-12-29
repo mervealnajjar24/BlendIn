@@ -1,3 +1,6 @@
+// ÜYELER BÖLÜMÜ
+// Şimdiki ve eski üyeler.
+// عربي: أعضاء الفريق.
 // Workspace > Members: the current and former members, removing and leaving.
 import 'package:blendin/services/member_names.dart';
 import 'package:blendin/theme/app_colors.dart';
@@ -17,6 +20,8 @@ class TeamMembersSection extends StatefulWidget {
 class _TeamMembersSectionState extends State<TeamMembersSection> {
   bool isProcessing = false;
 
+  // ÜYE ÇIKARMA / EKİPTEN AYRILMA: önce onay sorulur.
+  // Lider çıkarabilir, üye sadece kendisi ayrılabilir.
   Future<void> changeMembership({
     required String memberId,
     required bool isLeader,
@@ -60,6 +65,7 @@ class _TeamMembersSectionState extends State<TeamMembersSection> {
           .collection('projects')
           .doc(widget.projectId);
 
+      // Üye listesi transaction ile güvenli şekilde güncellenir.
       await FirebaseFirestore.instance.runTransaction((transaction) async {
         final projectSnapshot = await transaction.get(projectRef);
 
@@ -137,6 +143,7 @@ class _TeamMembersSectionState extends State<TeamMembersSection> {
     }
   }
 
+  // Bir üyenin kartı: isim ve rol.
   Widget buildMemberCard({
     required String uid,
     required String ownerId,

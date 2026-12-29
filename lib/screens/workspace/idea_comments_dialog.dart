@@ -1,3 +1,6 @@
+// YORUM PENCERESİ
+// Bir fikrin yorumlarını gösterir ve yeni yorum ekler.
+// عربي: التعليقات.
 // The dialog that shows and adds comments on an idea.
 import 'package:blendin/services/notification_service.dart';
 import 'package:blendin/theme/app_colors.dart';
@@ -40,6 +43,7 @@ class _IdeaCommentsDialogState extends State<IdeaCommentsDialog> {
     return currentUserName();
   }
 
+  // YORUM GÖNDERME
   Future<void> sendComment() async {
     final user = FirebaseAuth.instance.currentUser;
     final text = commentController.text.trim();
@@ -74,6 +78,7 @@ class _IdeaCommentsDialogState extends State<IdeaCommentsDialog> {
     }
   }
 
+  // YORUM SİLME
   Future<void> deleteComment(String commentId) async {
     try {
       await widget.commentsRef.doc(commentId).delete();

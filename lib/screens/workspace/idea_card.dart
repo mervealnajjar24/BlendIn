@@ -1,3 +1,6 @@
+// BİR FİKRİN KARTI
+// Oy sayısı ve yorum sayısı burada görünür.
+// عربي: بطاقة الفكرة.
 // One idea, with its votes and comment count.
 import 'package:blendin/screens/workspace/idea_comments_dialog.dart';
 import 'package:blendin/theme/app_colors.dart';
@@ -37,6 +40,9 @@ class IdeaCard extends StatelessWidget {
       .doc(ideaId)
       .collection('comments');
 
+  // OYLAMA: oy verilmişse geri alır, verilmemişse ekler.
+  // Belge kimliği kullanıcının UID'si olduğu için herkes bir kez oy verebilir.
+  // عربي: كل شخص إله صوت واحد.
   Future<void> toggleVote(BuildContext context, bool alreadyVoted) async {
     final user = FirebaseAuth.instance.currentUser;
 

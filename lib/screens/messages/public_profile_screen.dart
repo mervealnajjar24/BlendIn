@@ -1,3 +1,6 @@
+// BAŞKA BİR ÖĞRENCİNİN PROFİLİ
+// Sadece herkese açık bilgiler görünür, e-posta görünmez.
+// عربي: بروفايل طالب تاني.
 // Another student's public profile.
 import 'package:blendin/screens/messages/private_chat_screen.dart';
 import 'package:blendin/theme/app_colors.dart';

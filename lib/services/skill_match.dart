@@ -1,3 +1,7 @@
+// SKILL MATCH ALGORİTMASI
+// Öğrencinin becerilerini projenin istediği becerilerle karşılaştırır.
+// عربي: خوارزمية توافق المهارات.
+
 /// How well a student's skills cover the skills a project asks for.
 class SkillMatch {
   final List<String> matched;
@@ -5,6 +9,7 @@ class SkillMatch {
 
   const SkillMatch({required this.matched, required this.missing});
 
+  // FORMÜL: yüzde = eşleşen / istenen x 100. Örnek: 2 / 3 = %67
   /// Required skills that the student has, as a percentage of all of them.
   int get percent {
     final total = matched.length + missing.length;
@@ -12,6 +17,9 @@ class SkillMatch {
     return total == 0 ? 0 : (matched.length / total * 100).round();
   }
 }
+
+// KARŞILAŞTIRMA: beceriler Set içinde aranır, toplam O(n + m).
+// عربي: الـ Set بيخلي البحث سريع.
 
 /// Splits [needed] into the skills that are in [mine] and those that are not.
 ///
@@ -38,6 +46,8 @@ SkillMatch matchSkills({
   return SkillMatch(matched: matched, missing: missing);
 }
 
+// Yazım farklarını giderir: "Node.js" ile "nodejs" aynı olur.
+// عربي: بيوحّد شكل الكتابة.
 String _normalize(String skill) {
   return skill.toLowerCase().replaceAll(RegExp(r'[\s._/-]+'), '');
 }

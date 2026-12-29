@@ -1,3 +1,6 @@
+// KATILMA İSTEKLERİ SAYFASI
+// Proje sahibi istekleri kabul eder veya reddeder.
+// عربي: طلبات الانضمام.
 // The project owner accepts or rejects join requests here. Accepting runs in
 // a Firestore transaction, so a team can never exceed its size.
 import 'dart:async';
@@ -137,6 +140,8 @@ class JoinRequestsScreen extends StatelessWidget {
     );
   }
 
+  // KABUL / RET İŞLEMİ
+  // عربي: قبول أو رفض الطلب.
   Future<void> _updateStatus(
     BuildContext context,
     DocumentReference<Map<String, dynamic>> requestRef,
@@ -161,6 +166,9 @@ class JoinRequestsScreen extends StatelessWidget {
       var notifyProjectId = '';
       var projectTitle = '';
 
+      // TRANSACTION: okuma ve yazma tek işlem olarak yapılır.
+      // İki istek aynı anda kabul edilse bile ekip sınırı aşılmaz.
+      // عربي: بتمنع الفريق يتجاوز حجمه.
       await db.runTransaction((transaction) async {
         // Read the request and validate its current state.
         final requestSnapshot = await transaction.get(requestRef);

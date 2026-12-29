@@ -1,3 +1,6 @@
+// ÖZEL SOHBET SAYFASI
+// İki öğrenci arasındaki özel mesajlaşma.
+// عربي: الشات الخاص بين شخصين.
 // A private chat between two students.
 import 'dart:async';
 
@@ -35,6 +38,9 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     currentUser = FirebaseAuth.instance.currentUser!;
     otherUid = (widget.otherProfile['uid'] ?? '').toString();
 
+    // SOHBET KİMLİĞİ: iki UID sıralanıp birleştirilir (uid1_uid2).
+    // Böylece aynı iki kişi için hep tek sohbet olur.
+    // عربي: منشان ما تنعمل محادثتين.
     final participantIds = [currentUser.uid, otherUid]..sort();
     chatId = participantIds.join('_');
 
@@ -60,6 +66,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     }
   }
 
+  // Sohbet yoksa oluşturur, varsa erişim iznini kontrol eder.
   Future<void> ensureChat() async {
     if (otherUid.isEmpty || otherUid == currentUser.uid) {
       throw Exception('Invalid conversation participant.');
@@ -85,6 +92,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     }
   }
 
+  // MESAJ GÖNDERME: mesaj Firestore'a eklenir, son mesaj güncellenir, bildirim yazılır.
   Future<void> sendMessage() async {
     final text = messageController.text.trim();
 
@@ -98,6 +106,8 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
       await chatRef.collection('messages').add({
         'text': text,
         'senderId': currentUser.uid,
+        // Saat telefondan değil, sunucudan alınır.
+        // عربي: وقت السيرفر، مو وقت التليفون.
         'createdAt': FieldValue.serverTimestamp(),
       });
 
@@ -204,6 +214,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
                   );
                 }
 
+                // CANLI MESAJLAR: yeni mesaj gelince ekran kendiliğinden güncellenir.
                 return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                   stream: chatRef
                       .collection('messages')

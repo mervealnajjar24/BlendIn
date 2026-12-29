@@ -1,3 +1,6 @@
+// EKİP SOHBETİ
+// Sadece ekip üyeleri okuyabilir ve yazabilir.
+// عربي: شات الفريق.
 // Workspace > Chat: messages between the team members.
 import 'package:blendin/services/member_names.dart';
 import 'package:blendin/theme/app_colors.dart';
@@ -24,6 +27,7 @@ class _TeamChatSectionState extends State<TeamChatSection> {
     super.dispose();
   }
 
+  // MESAJ GÖNDERME: mesaj, projenin messages alt koleksiyonuna eklenir.
   Future<void> sendMessage() async {
     final user = FirebaseAuth.instance.currentUser;
     final message = messageController.text.trim();
@@ -40,6 +44,7 @@ class _TeamChatSectionState extends State<TeamChatSection> {
           .add({
             'text': message,
             'senderId': user.uid,
+            // Saat sunucudan alınır, mesajlar buna göre sıralanır.
             'createdAt': FieldValue.serverTimestamp(),
           });
 
@@ -76,6 +81,8 @@ class _TeamChatSectionState extends State<TeamChatSection> {
     return Column(
       children: [
         Expanded(
+          // CANLI SOHBET: StreamBuilder yeni mesajı hemen gösterir.
+          // عربي: التحديث الفوري.
           child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: messagesStream,
             builder: (context, snapshot) {

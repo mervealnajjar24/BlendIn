@@ -1,3 +1,6 @@
+// UYGULAMANIN RENKLERİ
+// Tüm sayfalar aynı renkleri buradan kullanır.
+// عربي: ألوان التطبيق.
 // The BlendIn color palette, shared by every screen.
 import 'package:flutter/material.dart';
 

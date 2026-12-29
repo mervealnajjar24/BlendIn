@@ -1,3 +1,6 @@
+// FİKİRLER BÖLÜMÜ
+// Üyeler fikir ekler, oy verir ve yorum yapar.
+// عربي: أفكار الفريق.
 // Workspace > Ideas: the list of ideas and the form for adding one.
 import 'package:blendin/screens/workspace/idea_card.dart';
 import 'package:blendin/services/notification_service.dart';
@@ -53,6 +56,7 @@ class _TeamIdeasSectionState extends State<TeamIdeasSection> {
     return currentUserName();
   }
 
+  // FİKİR EKLEME
   Future<void> addIdea() async {
     final user = FirebaseAuth.instance.currentUser;
 
@@ -180,6 +184,7 @@ class _TeamIdeasSectionState extends State<TeamIdeasSection> {
     );
   }
 
+  // FİKİR SİLME: sadece fikrin sahibi veya lider silebilir.
   Future<void> deleteIdea(String ideaId) async {
     final confirmed = await showDialog<bool>(
       context: context,

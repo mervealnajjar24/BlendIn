@@ -1,3 +1,6 @@
+// ALT MENÜ
+// Beş sekme arasında geçiş yapar: Home, Discover, Create, Messages, Profile.
+// عربي: الشريط السفلي.
 // The bottom navigation bar and its five tabs.
 import 'package:blendin/screens/home/home_screen.dart';
 import 'package:blendin/screens/messages/messages_screen.dart';
@@ -28,6 +31,8 @@ class _MainNavigationState extends State<MainNavigation> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // IndexedStack: sekme değişince sayfanın durumu kaybolmaz.
+      // عربي: الصفحات بتضل محفوظة وقت التنقل.
       body: IndexedStack(index: selectedTab, children: pages),
       bottomNavigationBar: NavigationBar(
         backgroundColor: Colors.white,

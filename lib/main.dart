@@ -1,3 +1,6 @@
+// UYGULAMANIN BAŞLANGIÇ NOKTASI
+// Firebase başlatılır. Kullanıcı giriş yapmışsa ana ekran, yapmamışsa giriş ekranı açılır.
+// عربي: من هون بيبلّش التطبيق.
 // App entry point: connects to Firebase, then shows the sign-in screen or the
 // main tabs, depending on whether a user is signed in.
 import 'package:blendin/firebase_options.dart';
@@ -8,6 +11,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
+// main(): ilk çalışan fonksiyon. Önce Firebase'e bağlanır, sonra uygulamayı açar.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -39,6 +43,9 @@ class BlendInApp extends StatelessWidget {
         ),
         fontFamily: 'Roboto',
       ),
+      // GİRİŞ KONTROLÜ: authStateChanges giriş durumunu canlı dinler.
+      // Kullanıcı varsa MainNavigation, yoksa AuthScreen gösterilir.
+      // عربي: بيقرر أي شاشة تفتح.
       home: StreamBuilder<User?>(
         stream: FirebaseAuth.instance.authStateChanges(),
         builder: (context, snapshot) {

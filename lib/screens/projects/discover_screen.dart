@@ -1,3 +1,6 @@
+// KEŞFET SAYFASI
+// Projeleri arama, filtreleme, beceriye göre sıralama ve katılma isteği gönderme.
+// عربي: صفحة اكتشاف المشاريع.
 // Discover tab: search, filter and ask to join projects. The projects that suit
 // the student's skills best come first.
 import 'dart:async';
@@ -55,6 +58,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     listenToMySkills();
   }
 
+  // Öğrencinin becerilerini canlı dinler, profil değişince yüzde de değişir.
   // Editing the skills in the profile updates the match right away.
   void listenToMySkills() {
     final user = FirebaseAuth.instance.currentUser;
@@ -84,6 +88,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         );
   }
 
+  // SKILL MATCH: proje için uyum yüzdesini hesaplar.
+  // Hesaplama skill_match.dart dosyasında.
+  // عربي: نسبة التوافق.
   // Shown for every project that lists skills, except the student's own.
   SkillMatch? matchFor(Map<String, dynamic> project) {
     final uid = FirebaseAuth.instance.currentUser?.uid;
@@ -96,6 +103,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     return matchSkills(mine: mySkills, needed: skills);
   }
 
+  // Projeye katılabilir miyim? Üye değilsem ve ekip dolu değilse evet.
   bool canJoin(Map<String, dynamic> project) {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     final memberIds = project['memberIds'] as List<String>;
@@ -104,6 +112,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         memberIds.length < (project['teamSize'] as int);
   }
 
+  // PROJELERİ CANLI DİNLEME: yeni proje eklenince liste kendiliğinden güncellenir.
   // Keeps the list live: a new or edited project appears without a restart.
   void listenToProjects() {
     projectsSubscription = FirebaseFirestore.instance
@@ -207,6 +216,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     return text.split(RegExp(r'[^a-z0-9]+')).contains(word);
   }
 
+  // ARAMA VE FİLTRE: arama metnine ve seçilen kategoriye göre projeleri süzer.
+  // عربي: البحث والفلترة.
   List<Map<String, dynamic>> get filteredProjects {
     final query = searchController.text.trim().toLowerCase();
 
@@ -242,6 +253,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       return matchesSearch && matchesCategory;
     }).toList();
 
+    // SIRALAMA: önce katılabileceğim projeler, yüksek yüzdeden düşüğe.
+    // عربي: ترتيب المشاريع حسب النسبة.
     // Best match first, among the projects that the student can still join.
     // The others follow, and equal ones stay newest first.
     final percents = {
@@ -269,6 +282,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     super.dispose();
   }
 
+  // PROJE DETAY PENCERESİ: eksik beceriler ve katılma butonu burada.
   void showProjectDetails(Map<String, dynamic> project) {
     final user = FirebaseAuth.instance.currentUser;
     final projectId = project['id']?.toString() ?? '';
@@ -425,6 +439,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
                             final existingRequest = await requestRef.get();
 
+                            // Bekleyen istek varsa ikinci istek gönderilmez.
                             // Only a pending request blocks a new one. Someone
                             // who was rejected or left may ask again.
                             if (existingRequest.data()?['status'] ==

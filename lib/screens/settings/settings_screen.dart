@@ -1,3 +1,6 @@
+// AYARLAR SAYFASI
+// Şifre yenileme, bildirim tercihleri ve uygulama bilgileri.
+// عربي: الإعدادات.
 // Settings: password reset, notification switches and app information.
 import 'package:blendin/theme/app_colors.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -7,6 +10,7 @@ import 'package:flutter/material.dart';
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
+  // ŞİFRE YENİLEME: kullanıcının e-postasına bağlantı gönderir.
   Future<void> _sendPasswordReset(BuildContext context) async {
     final user = FirebaseAuth.instance.currentUser;
     final email = user?.email;
@@ -387,6 +391,7 @@ class _NotificationSettingTileState extends State<_NotificationSettingTile> {
     }
   }
 
+  // BİLDİRİM TERCİHİ: açma/kapama seçimini Firestore'a kaydeder.
   Future<void> updateSetting(bool value) async {
     if (isSaving) return;
 
