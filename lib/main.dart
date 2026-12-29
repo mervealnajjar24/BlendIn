@@ -12,6 +12,7 @@ import 'screens/project_details_screen.dart';
 import 'screens/notifications_screen.dart';
 import 'screens/people_screen.dart';
 import 'screens/private_chat_screen.dart';
+import 'services/member_names.dart';
 import 'services/notification_service.dart';
 
 Future<void> main() async {
@@ -801,7 +802,6 @@ Future<void> createProject() async {
       'category': category,
       'teamSize': int.tryParse(teamSize) ?? 4,
       'ownerId': user.uid,
-      'ownerEmail': user.email ?? '',
       'memberIds': [user.uid],
       'members': 1,
       'formerMembers': <String>[],
@@ -2354,8 +2354,13 @@ class JoinRequestsScreen extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: 8),
-                            Text(
-                              'Applicant: ${data['requesterEmail'] ?? 'Unknown'}',
+                            FutureBuilder<String>(
+                              future: getMemberName(
+                                data['requesterId']?.toString() ?? '',
+                              ),
+                              builder: (context, name) => Text(
+                                'Applicant: ${name.data ?? '...'}',
+                              ),
                             ),
                             const SizedBox(height: 8),
                             Text('Status: $status'),

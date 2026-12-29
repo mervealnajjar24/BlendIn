@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../services/member_names.dart';
 import '../services/notification_service.dart';
 
 const Color _blue = Color(0xFF3478E5);
@@ -305,22 +306,7 @@ class _TeamMembersSection extends StatefulWidget {
 
 class _TeamMembersSectionState
     extends State<_TeamMembersSection> {
-  final Map<String, Future<DocumentSnapshot<Map<String, dynamic>>>>
-      _memberFutures = {};
-
   bool isProcessing = false;
-
-  Future<DocumentSnapshot<Map<String, dynamic>>> _getMember(
-    String uid,
-  ) {
-    return _memberFutures.putIfAbsent(
-      uid,
-      () => FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .get(),
-    );
-  }
 
   Future<void> changeMembership({
     required String memberId,
@@ -451,8 +437,8 @@ class _TeamMembersSectionState
     required bool isLeader,
     required bool isCurrentUser,
   }) {
-    return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      future: _getMember(uid),
+    return FutureBuilder<String>(
+      future: getMemberName(uid),
       builder: (context, memberSnapshot) {
         if (memberSnapshot.connectionState == ConnectionState.waiting) {
           return const Card(
@@ -465,18 +451,7 @@ class _TeamMembersSectionState
           );
         }
 
-        final memberData = memberSnapshot.data?.data() ?? {};
-
-        final displayName =
-            memberData['displayName']?.toString().trim() ?? '';
-
-        final email = memberData['email']?.toString().trim() ?? '';
-
-        final name = displayName.isNotEmpty
-            ? displayName
-            : email.isNotEmpty
-                ? email
-                : 'Team member';
+        final name = memberSnapshot.data ?? 'Team member';
 
         final initial = name.isNotEmpty
             ? name.substring(0, 1).toUpperCase()
@@ -484,7 +459,6 @@ class _TeamMembersSectionState
 
         final cardColor = isFormer ? const Color(0xFFF0F1F3) : Colors.white;
         final textColor = isFormer ? Colors.grey : _navy;
-        final secondaryColor = isFormer ? Colors.grey : _muted;
 
         return Card(
           color: cardColor,
@@ -527,16 +501,6 @@ class _TeamMembersSectionState
             subtitle: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (email.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    email,
-                    style: TextStyle(
-                      color: secondaryColor,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
                 const SizedBox(height: 6),
                 Text(
                   isFormer
@@ -765,7 +729,6 @@ class _TeamChatSectionState extends State<_TeamChatSection> {
           .add({
         'text': message,
         'senderId': user.uid,
-        'senderEmail': user.email ?? '',
         'createdAt': FieldValue.serverTimestamp(),
       });
 
@@ -840,8 +803,7 @@ class _TeamChatSectionState extends State<_TeamChatSection> {
                   final data = messages[index].data();
                   final isMine = data['senderId'] == user.uid;
                   final text = data['text']?.toString() ?? '';
-                  final email =
-                      data['senderEmail']?.toString() ?? 'Team member';
+                  final senderId = data['senderId']?.toString() ?? '';
 
                   return Align(
                     alignment: isMine
@@ -866,12 +828,15 @@ class _TeamChatSectionState extends State<_TeamChatSection> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            isMine ? 'You' : email,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: isMine ? Colors.white70 : _muted,
+                          FutureBuilder<String>(
+                            future: getMemberName(senderId),
+                            builder: (context, name) => Text(
+                              isMine ? 'You' : name.data ?? '...',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: isMine ? Colors.white70 : _muted,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -970,33 +935,6 @@ class _TeamTasksSectionState extends State<_TeamTasksSection> {
   String statusFilter = 'All';
   String? assignedTo;
   bool isSaving = false;
-
-final Map<String, Future<String>> _memberLabelFutures = {};
-
-Future<String> _getMemberLabel(String uid) {
-  return _memberLabelFutures.putIfAbsent(uid, () async {
-    try {
-      final doc = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .get();
-
-      final data = doc.data();
-
-      if (data != null) {
-        final displayName = data['displayName']?.toString().trim() ?? '';
-        final email = data['email']?.toString().trim() ?? '';
-
-        if (displayName.isNotEmpty) return displayName;
-        if (email.isNotEmpty) return email;
-      }
-    } catch (_) {
-      // Fall back to the UID if the profile cannot be loaded.
-    }
-
-    return uid.length > 18 ? '${uid.substring(0, 18)}...' : uid;
-  });
-}
 
   CollectionReference<Map<String, dynamic>> get tasksRef =>
       FirebaseFirestore.instance
@@ -1197,7 +1135,7 @@ items: memberIds.map((id) {
   return DropdownMenuItem<String>(
     value: id,
     child: FutureBuilder<String>(
-      future: _getMemberLabel(id),
+      future: getMemberName(id),
       builder: (context, snapshot) {
         return Text(
           snapshot.data ?? 'Loading member...',
@@ -1339,7 +1277,7 @@ Row(
 FutureBuilder<String>(
   future: assigned.isEmpty
       ? Future.value('Unassigned')
-      : _getMemberLabel(assigned),
+      : getMemberName(assigned),
   builder: (context, snapshot) {
     return Text(
       'Assigned to: ${snapshot.data ?? 'Loading...'}',
@@ -1719,7 +1657,7 @@ class _TeamIdeasSectionState extends State<_TeamIdeasSection> {
       }
     } catch (_) {}
 
-    return user.email ?? 'Team member';
+    return currentUserName();
   }
 
   Future<void> addIdea() async {
@@ -2360,7 +2298,7 @@ class _IdeaCommentsDialogState
       if (name.isNotEmpty) return name;
     } catch (_) {}
 
-    return user.email ?? 'Team member';
+    return currentUserName();
   }
 
   Future<void> sendComment() async {

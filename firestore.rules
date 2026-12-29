@@ -8,7 +8,10 @@ service cloud.firestore {
     // =========================
     match /users/{userId} {
 
-      allow get: if request.auth != null;
+      // Holds the email, so only its owner can read it.
+      // Other users see public_profiles.
+      allow get: if request.auth != null
+        && request.auth.uid == userId;
       allow list: if false;
 
       allow create: if request.auth != null
@@ -204,6 +207,7 @@ service cloud.firestore {
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.memberIds == [request.auth.uid]
         && request.resource.data.members == 1
+        && !('ownerEmail' in request.resource.data)
         && request.resource.data.teamSize is int
         && request.resource.data.teamSize >= 2
         && request.resource.data.teamSize <= 10
@@ -294,20 +298,17 @@ service cloud.firestore {
           && request.resource.data.keys().hasAll([
             'text',
             'senderId',
-            'senderEmail',
             'createdAt'
           ])
           && request.resource.data.keys().hasOnly([
             'text',
             'senderId',
-            'senderEmail',
             'createdAt'
           ])
           && request.resource.data.senderId == request.auth.uid
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 2000
-          && request.resource.data.senderEmail is string
           && request.resource.data.createdAt == request.time;
 
         allow update, delete: if false;
@@ -655,6 +656,7 @@ service cloud.firestore {
 
       allow create: if request.auth != null
         && request.resource.data.requesterId == request.auth.uid
+        && !('requesterEmail' in request.resource.data)
         && request.resource.data.status == 'pending'
         && request.resource.data.projectId is string
         && requestId == request.resource.data.projectId
@@ -677,6 +679,7 @@ service cloud.firestore {
       allow update: if request.auth != null
         && resource.data.requesterId == request.auth.uid
         && resource.data.status in ['accepted', 'rejected']
+        && !('requesterEmail' in request.resource.data)
         && request.resource.data.status == 'pending'
         && request.resource.data.createdAt == request.time
         && request.resource.data.diff(resource.data)

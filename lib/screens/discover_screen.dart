@@ -370,7 +370,6 @@ void showProjectDetails(Map<String, dynamic> project) {
                                 project['name']?.toString() ?? '',
                             'projectOwnerId': ownerId,
                             'requesterId': currentUser.uid,
-                            'requesterEmail': currentUser.email ?? '',
                             'status': 'pending',
                             'createdAt': FieldValue.serverTimestamp(),
                           });

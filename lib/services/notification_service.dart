@@ -39,7 +39,7 @@ Future<void> sendNotification({
         .set({
       'type': type,
       'sourceId': sourceId,
-      if (taskId != null) 'taskId': taskId,
+      'taskId': ?taskId,
       'senderId': sender.uid,
       'title': title,
       'body': body.characters.take(120).toString(),
